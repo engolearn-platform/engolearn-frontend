@@ -35,6 +35,12 @@ was playing when renewal/error interrupted it, attempt to resume; if the browser
 blocks playback, prompt the learner to press Play. A paused player stays paused.
 If seeking cannot be restored, show guidance instead of claiming success.
 
+Practice and review allow one playing recording at a time. Pressing Play on another
+question pauses the previous player at its current position, including when both
+questions use the same recording. A pending renewal on the previous player may
+restore its controls and position, but cannot resume playback after another player
+has taken over. Leaving the screen releases playback ownership.
+
 Audio renewal never calls start, result reload, draft or submit, and does not alter
 question page, answer choices, deadline, result metrics or progress. Auth identity
 or route/question changes unmount the player and abort renewal; ignore late data.

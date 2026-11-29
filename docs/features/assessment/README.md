@@ -195,3 +195,11 @@ editable when preparation ends. Inside a five-question group Next moves focus lo
 retaining the same audio, editable scope and deadline. Confirming the end of the current
 group may close it during preparation. A confirmation crossing the audio-start boundary
 remains valid for the same unit. Old-unit and duplicate commands cannot close a later group.
+
+## Studio F03
+
+The draft editor and preview scroll in the management content area, with the
+draft actions pinned at the bottom during review. The desktop Studio navigation
+remains independently scrollable by wheel, touchpad or keyboard, with its
+scrollbar hidden on the Assessment route. Other management pages retain their
+sidebar presentation.
