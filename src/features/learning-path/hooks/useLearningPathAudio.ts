@@ -4,6 +4,7 @@ import { useFetch } from "@shared/hooks";
 import { learningPathService } from "@features/learning-path/services/learningPath.service";
 import type { LearningPathAudioContext } from "@features/learning-path/types/learning-path-day.types";
 import { learningPathAudioExpired, safeLearningPathAudioUrl } from "@features/learning-path/utils/learningPathAudio";
+import { claimLearningPathPlayback, ownsLearningPathPlayback, releaseLearningPathPlayback } from "@features/learning-path/utils/learningPathPlayback";
 
 interface RestorePlayback { position: number; rate: number; volume: number; muted: boolean; resume: boolean }
 function renewalError(status?: number): string {
@@ -19,6 +20,7 @@ export function useLearningPathAudio({ url, expiresAt, contentType, context, dis
   url?: string; expiresAt?: string | null; contentType?: string | null; context?: LearningPathAudioContext; disabled: boolean;
 }) {
   const player = useRef<HTMLAudioElement>(null);
+  const playbackId = useRef(Symbol("Learning Path audio")).current;
   const mounted = useRef(false);
   const locked = useRef(false);
   const requestId = useRef(0);
@@ -47,8 +49,9 @@ export function useLearningPathAudio({ url, expiresAt, contentType, context, dis
     mounted.current = true;
     return () => {
       mounted.current = false; restore.current = null;
+      releaseLearningPathPlayback(playbackId);
     };
-  }, []);
+  }, [playbackId]);
   useEffect(() => {
     const element = player.current;
     return () => element?.pause();
@@ -57,8 +60,9 @@ export function useLearningPathAudio({ url, expiresAt, contentType, context, dis
     if (!disabled) return;
     requestId.current++; locked.current = false; restore.current = null;
     playingIntent.current = false; transitioning.current = false;
+    releaseLearningPathPlayback(playbackId);
     player.current?.pause(); setRefreshing(false);
-  }, [disabled]);
+  }, [disabled, playbackId]);
   useEffect(() => {
     const response = renewal.data;
     if (!response || disabled || response.id !== requestId.current || response.id === handled.current) return;
@@ -103,7 +107,15 @@ export function useLearningPathAudio({ url, expiresAt, contentType, context, dis
   };
   const onPlay = (event: SyntheticEvent<HTMLAudioElement>) => {
     if (!isCurrent(event)) return;
-    playingIntent.current = true; checkPlayback(event);
+    if (disabled || blocked || locked.current) { event.currentTarget.pause(); return; }
+    claimLearningPathPlayback(playbackId, () => {
+      rememberPosition();
+      playingIntent.current = false;
+      if (restore.current) restore.current.resume = false;
+      player.current?.pause();
+    });
+    playingIntent.current = true;
+    checkPlayback(event);
   };
   const onSeeking = (event: SyntheticEvent<HTMLAudioElement>) => {
     if (!isCurrent(event) || transitioning.current) return;
@@ -136,10 +148,11 @@ export function useLearningPathAudio({ url, expiresAt, contentType, context, dis
       return;
     }
     transitioning.current = false; playingIntent.current = false;
-    if (saved.resume && !learningPathAudioExpired(delivery.expiresAt)) {
+    if (saved.resume && ownsLearningPathPlayback(playbackId) && !learningPathAudioExpired(delivery.expiresAt)) {
       const id = requestId.current;
       void element.play().catch(() => {
-        if (mounted.current && player.current === element && id === requestId.current) {
+        if (mounted.current && player.current === element && id === requestId.current
+          && ownsLearningPathPlayback(playbackId)) {
           setNotice("Audio đã sẵn sàng. Nhấn Phát để tiếp tục nghe.");
         }
       });
