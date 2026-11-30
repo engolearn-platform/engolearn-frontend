@@ -3,6 +3,7 @@ import type { CefrLevelDto, TopicCardDto, TopicPageDto, MyTopicCountsDto, TopicI
 import { ROUTES } from "@shared/constants";
 
 export const TOPIC_LEVELS: readonly CefrLevelDto[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+export const TOPIC_FILTER_LEVELS: readonly CefrLevelDto[] = ["A1", "A2", "B1", "B2"];
 export type CatalogPage = TopicPageDto & { counts?: MyTopicCountsDto };
 export function readTopicFilters(parameters: URLSearchParams, level: CefrLevelDto | null) {
   const raw = parameters.get("level") ?? "all";
