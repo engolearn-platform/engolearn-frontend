@@ -32,7 +32,6 @@ export default function MainContent() {
   const scope = viewer.kind + ":" + viewer.learnerId + ":" + filters.keyword + ":" + filters.level + ":" + filters.sort;
   return <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8 md:py-10">
     <div className="space-y-3"><div className="flex flex-wrap items-center gap-3"><h1 className="text-headline-lg font-bold text-on-surface">Khám phá chủ đề học</h1>
-      {viewer.cefrLevel && <span className="rounded-full bg-secondary-container px-4 py-2 text-label-lg font-semibold text-on-secondary-container">Level hiện tại: {viewer.cefrLevel}</span>}
     </div><p className="max-w-3xl text-body-md text-on-surface-variant">{viewer.kind === "GUEST" ? "Khám phá các chủ đề đã xuất bản. Đăng nhập để bắt đầu học và lưu tiến độ." : "Khám phá những chủ đề bạn chưa bắt đầu. Bạn có thể xem mọi chủ đề; để học, level chủ đề cần bằng hoặc thấp hơn level hiện tại của bạn."}</p></div>
     <section aria-label="Tìm kiếm và lọc chủ đề" className="space-y-5 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm">
       <div className="flex flex-col gap-3 md:flex-row">
