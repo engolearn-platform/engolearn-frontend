@@ -29,14 +29,14 @@ before(async () => {
         : undefined,
     }],
   });
-  const [router, contract, auth, legacy, guest] = await Promise.all([
+  const [router, contract, auth, legacy, app] = await Promise.all([
     vite.ssrLoadModule(routerModule),
     vite.ssrLoadModule("/src/features/auth/contract/index.ts"),
     vite.ssrLoadModule("/src/shared/hooks/useAuth.tsx"),
     vite.ssrLoadModule("/src/features/auth/components/AuthGuard.tsx"),
-    vite.ssrLoadModule("/src/features/auth/components/GuestOnlyGuard.tsx"),
+    vite.ssrLoadModule("/src/router.tsx"),
   ]);
-  components = { ...router, ...contract, ...auth, AuthGuard: legacy.default, GuestOnlyGuard: guest.default };
+  components = { ...router, ...contract, ...auth, AuthGuard: legacy.default, guestRoute: app.appRoutes.find(route => route.children?.some(child => child.path === "/login")) };
 });
 
 after(async () => {
@@ -53,7 +53,7 @@ const expired = () => Response.json({ detail: "Authentication is required" }, { 
 async function mount(t, {
   role = null, loginRole = "USER", required = ["CONTENT_MANAGER"], initial = directUrl, legacy = false,
 } = {}) {
-  const { AuthProvider, useAuth, ProtectedRoute, HasRole, AuthGuard, GuestOnlyGuard,
+  const { AuthProvider, useAuth, ProtectedRoute, HasRole, AuthGuard, guestRoute,
     createMemoryRouter, Outlet, RouterProvider } = components;
   let accountRole = role;
   let accessExpired = false;
@@ -99,6 +99,11 @@ async function mount(t, {
     Component: Shell,
     children: [
       { path: "/", element: h("h1", null, "Home") },
+      {
+        element: h(ProtectedRoute, { allowedRoles: ["CONTENT_MANAGER"] }),
+        children: [{ path: "/admin", element: h("h1", null, "Management dashboard") }],
+      },
+      { path: "/admin/grammar/:topicId", element: h("h1", null, "Manage Grammar") },
       { path: "/admin/topics", element: h("h1", null, "Manage Topics") },
       {
         element: h(ProtectedRoute, { allowedRoles: ["ADMIN"] }),
@@ -113,7 +118,7 @@ async function mount(t, {
         ],
       },
       {
-        Component: GuestOnlyGuard,
+        ...guestRoute,
         children: [{ path: "/login", element: h("h1", null, "Sign in") }],
       },
     ],
@@ -175,15 +180,15 @@ test("learner login returns to the nested route with its query and fragment", as
   assert.match(app.container.textContent, /Restricted lesson/);
 });
 
-test("ADMIN and CONTENT_MANAGER sign in to Topic management", async t => {
+test("ADMIN and CONTENT_MANAGER sign in to the management dashboard", async t => {
   for (const role of ["ADMIN", "CONTENT_MANAGER"]) {
     await t.test(role, async child => {
       const app = await mount(child, { initial: "/login", loginRole: role });
       await app.settle();
       assert.match(app.container.textContent, /Sign in/);
       await app.login();
-      assert.equal(app.router.state.location.pathname, "/admin/topics");
-      assert.match(app.container.textContent, /Manage Topics/);
+      assert.equal(app.router.state.location.pathname, "/admin");
+      assert.match(app.container.textContent, /Management dashboard/);
     });
   }
 });
@@ -192,7 +197,7 @@ test("management login selects management over a learner return-to", async t => 
   const app = await mount(t, { loginRole: "CONTENT_MANAGER" });
   await app.settle();
   await app.login();
-  assert.equal(app.router.state.location.pathname, "/admin/topics");
+  assert.equal(app.router.state.location.pathname, "/admin");
 });
 
 test("management login retains a safe Topic management return-to", async t => {
@@ -204,12 +209,18 @@ test("management login retains a safe Topic management return-to", async t => {
 });
 
 test("content staff return to the Assessment editor after sign-in", async t => {
-  const app = await mount(t, { initial: "/admin/assessment?view=drafts", loginRole: "CONTENT_MANAGER" });
-  await app.settle();
-  assert.equal(app.router.state.location.pathname, "/login");
-  await app.login();
-  assert.equal(app.router.state.location.pathname + app.router.state.location.search, "/admin/assessment?view=drafts");
-  assert.match(app.container.textContent, /Manage assessment/);
+  const destination = "/admin/assessment?view=drafts#drafts";
+  for (const role of ["ADMIN", "CONTENT_MANAGER"]) {
+    await t.test(role, async child => {
+      const app = await mount(child, { initial: destination, loginRole: role });
+      await app.settle();
+      assert.equal(app.router.state.location.pathname, "/login");
+      await app.login();
+      const { pathname, search, hash } = app.router.state.location;
+      assert.equal(pathname + search + hash, destination);
+      assert.match(app.container.textContent, /Manage assessment/);
+    });
+  }
 });
 
 test("guest admin user entry returns to the exact filtered URL after ADMIN login", async t => {
@@ -239,7 +250,7 @@ test("content manager login does not land in the separate subscription workspace
   const app = await mount(t, { initial, loginRole: "CONTENT_MANAGER" });
   await app.settle();
   await app.login();
-  assert.equal(app.router.state.location.pathname, "/admin/topics");
+  assert.equal(app.router.state.location.pathname, "/admin");
 });
 
 test("the management landing URL mounts the existing ManagementLayout in the app router", async () => {
@@ -247,7 +258,7 @@ test("the management landing URL mounts the existing ManagementLayout in the app
     vite.ssrLoadModule("/src/router.tsx"),
     vite.ssrLoadModule("/src/core/layouts/ManagementLayout.tsx"),
   ]);
-  const matches = components.matchRoutes(appRoutes, "/admin/topics");
+  const matches = components.matchRoutes(appRoutes, "/admin");
   assert.ok(matches?.some(({ route }) => route.Component === ManagementLayout));
 });
 
@@ -322,4 +333,36 @@ test("GuestOnlyGuard rejects an external return-to destination", async t => {
   const app = await mount(t, { initial, role: "USER" });
   await app.settle();
   assert.equal(app.router.state.location.pathname, "/");
+});
+
+test("manager login retains a nested grammar URL with query and fragment", async t => {
+  const from = { pathname: "/admin/grammar/example", search: "?status=draft", hash: "#lessons" };
+  const app = await mount(t, { initial: { pathname: "/login", state: { from } }, loginRole: "CONTENT_MANAGER" });
+  await app.settle();
+  await app.login();
+  const { pathname, search, hash } = app.router.state.location;
+  assert.equal(pathname + search + hash, "/admin/grammar/example?status=draft#lessons");
+});
+
+test("management login falls back to the dashboard for unusable return destinations", async t => {
+  for (const [role, pathname] of [
+    ["ADMIN", "//external.test/"],
+    ["ADMIN", "/admin/placement/not-a-real-route"],
+    ["CONTENT_MANAGER", "/admin/topics/unknown/not-a-real-route"],
+    ["CONTENT_MANAGER", "/admin/users"],
+  ]) {
+    await t.test(role + " " + pathname, async child => {
+      const initial = { pathname: "/login", state: { from: { pathname } } };
+      const app = await mount(child, { initial, loginRole: role });
+      await app.settle();
+      await app.login();
+      assert.equal(app.router.state.location.pathname, "/admin");
+    });
+  }
+});
+
+test("a learner cannot access the management dashboard", async t => {
+  const app = await mount(t, { initial: "/admin", role: "USER" });
+  await app.settle();
+  assert.match(app.container.textContent, /403/);
 });

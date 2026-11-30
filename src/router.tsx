@@ -1,6 +1,6 @@
-import { AssessmentRoutes } from "@features/assessment/routes";
+import { AssessmentManagementRoutes, AssessmentRoutes } from "@features/assessment/routes";
 import { PostRoutes } from "@features/Post/routes";
-import { useRoutes } from "react-router";
+import { matchRoutes, useRoutes, type RouteObject } from "react-router";
 import { ProducsRoute } from "@/features/Product/routes";
 import { GrammarManagementRoutes, GrammarRoutes } from "@features/grammar/routes";
 import {
@@ -15,7 +15,8 @@ import {
   SubscriptionLearnerRoutes,
   SubscriptionManagementRoutes,
 } from "@features/subscription/routes";
-import { AuthRoutes } from "@features/auth/routes";
+import { createAuthRoutes } from "@features/auth/routes";
+import { hasRequiredRole, type AuthUserRole } from "@features/auth/contract";
 import { SpeakingRoutes } from "@features/speaking/routes";
 import LearningLayout from "@/core/layouts/LearningLayout";
 import LandingEntryView from "@features/landing-page/views/LandingEntryView";
@@ -27,8 +28,33 @@ import LearnerHomeRoute from "./LearnerHomeRoute";
 import { UserManagementRoutes } from "@features/user-management/routes";
 import { ManagementDashboardRoutes } from "@features/management-dashboard/routes";
 
+const managementRouteGroups = [
+  {
+    requiredRole: "CONTENT_MANAGER",
+    routes: [
+      ...ManagementDashboardRoutes,
+      ...AssessmentManagementRoutes,
+      ...TopicManagementRoutes,
+      ...LearningPathManagementRoutes,
+      ...GrammarManagementRoutes,
+    ],
+  },
+  {
+    requiredRole: "ADMIN",
+    routes: [...SubscriptionManagementRoutes, ...PlacementManagementRoutes, ...UserManagementRoutes],
+  },
+] satisfies { requiredRole: AuthUserRole; routes: RouteObject[] }[];
+
+function canReturnToManagement(pathname: string, role: AuthUserRole | null): boolean {
+  return managementRouteGroups.some(({ requiredRole, routes }) => {
+    if (!hasRequiredRole(role, [requiredRole])) return false;
+    const matches = matchRoutes(routes, pathname);
+    return matches !== null && matches.every(({ route }) => !route.path?.endsWith("*"));
+  });
+}
+
 export const appRoutes = [
-  ...AuthRoutes,
+  ...createAuthRoutes(canReturnToManagement),
   {
     path: ROUTES.HOME,
     Component: LandingEntryView,
@@ -56,14 +82,8 @@ export const appRoutes = [
   ...AssessmentRoutes,
   ...TopicStandaloneRoutes,
   ...SpeakingRoutes,
-  ...TopicManagementRoutes,
-  ...LearningPathManagementRoutes,
-  ...SubscriptionManagementRoutes,
-  ...GrammarManagementRoutes,
   ...PlacementRoutes,
-  ...PlacementManagementRoutes,
-  ...UserManagementRoutes,
-  ...ManagementDashboardRoutes,
+  ...managementRouteGroups.flatMap(({ routes }) => routes),
 ];
 
 export const AppRouter = () => {

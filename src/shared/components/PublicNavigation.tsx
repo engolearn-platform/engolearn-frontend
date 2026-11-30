@@ -1,7 +1,9 @@
-import { ArrowRight, BookOpenText, ChevronDown, Compass, Menu, Route, X } from "lucide-react";
+import { ArrowRight, BookOpenText, ChevronDown, Compass, LayoutDashboard, Menu, Route, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, matchPath, useLocation } from "react-router";
 import { Button } from "@/core/components/shadcn/button";
+import { HasRole } from "@features/auth/contract";
+import { AccountDisclosure, accountActionClass } from "@shared/components/AccountDisclosure";
 import { PUBLIC_PATHS as LANDING_PATHS } from "@shared/constants/public-paths";
 import BrandImage from "@shared/components/BrandImage";
 import { ROUTES } from "@shared/constants";
@@ -115,9 +117,9 @@ function PublicNavLinks({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
   );
 }
 
-function PublicNavActions() {
+function PublicNavActions({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   return (
     <>
       <Button asChild variant="outline" className="min-h-12 rounded-xl border-learning-mint-border px-5">
@@ -128,6 +130,22 @@ function PublicNavActions() {
       <Button asChild className="min-h-12 rounded-xl px-5">
         <Link to={LANDING_PATHS.PLACEMENT}>Kiểm tra trình độ <ArrowRight aria-hidden="true" /></Link>
       </Button>
+      <HasRole allowedRoles={["CONTENT_MANAGER"]}>
+        <div className="flex justify-end">
+          <AccountDisclosure name={user?.email}>
+            {(close) => (
+              <Link
+                to={ROUTES.ADMIN_DASHBOARD}
+                className={accountActionClass}
+                onClick={() => { close(); onNavigate?.(); }}
+              >
+                <LayoutDashboard className="size-4" aria-hidden="true" />
+                Trang quản trị
+              </Link>
+            )}
+          </AccountDisclosure>
+        </div>
+      </HasRole>
     </>
   );
 }
@@ -180,7 +198,7 @@ export default function PublicNavigation() {
         </div>
         <nav id={mobileId} hidden={!mobileOpen} aria-label="Điều hướng công khai" className="grid gap-1 border-t border-learning-outline bg-white px-5 py-3 lg:hidden">
           <PublicNavLinks mobile onNavigate={() => setMobileOpen(false)} />
-          <div className="mt-2 grid gap-2"><PublicNavActions /></div>
+          <div className="mt-2 grid gap-2"><PublicNavActions onNavigate={() => setMobileOpen(false)} /></div>
         </nav>
       </header>
     </>

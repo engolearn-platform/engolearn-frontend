@@ -35,6 +35,7 @@ export const ROUTES = {
   SPEAKING_HISTORY: "/speaking/history",
   SPEAKING_SESSION: "/speaking/sessions/:sessionId",
   SPEAKING_RESULT: "/speaking/sessions/:sessionId/result",
+  ADMIN_DASHBOARD: "/admin",
   ADMIN_TOPICS: "/admin/topics",
   ADMIN_ASSESSMENT: "/admin/assessment",
   ADMIN_PASSAGES: "/admin/learning-paths/passages",

@@ -33,10 +33,11 @@ before(async () => {
     vite.ssrLoadModule("/src/features/learning-path/routes.ts"),
     vite.ssrLoadModule("/src/features/learning-path/services/passage-management.service.ts"),
     vite.ssrLoadModule("/src/shared/services/http.service.ts"),
-    vite.ssrLoadModule("/src/features/auth/components/GuestOnlyGuard.tsx"),
+    vite.ssrLoadModule("/src/router.tsx"),
     vite.ssrLoadModule("/src/features/learning-path/components/management/passages/PassageManagementTable.tsx"),
   ]);
-  modules = { ...router, ...auth, ...routes, ...service, ...http, GuestOnlyGuard: guest.default, PassageManagementTable: table.default };
+  const guestRoute = guest.appRoutes.find(route => route.children?.some(child => child.path === "/login"));
+  modules = { ...router, ...auth, ...routes, ...service, ...http, guestRoute, PassageManagementTable: table.default };
 });
 
 after(async () => {
@@ -141,7 +142,7 @@ async function mount(t, role, { items = [], onRequest } = {}) {
   function Shell() { auth = modules.useAuth(); return h(modules.Outlet); }
   const router = modules.createMemoryRouter([{
     Component: Shell, children: [...modules.LearningPathManagementRoutes,
-      { Component: modules.GuestOnlyGuard, children: [{ path: "/login", element: h("div", null, "Login") }] }],
+      { ...modules.guestRoute, children: [{ path: "/login", element: h("div", null, "Login") }] }],
   }], { initialEntries: [`${path}?tab=drafts#list`] });
   const container = document.createElement("div"); document.body.append(container);
   const root = createRoot(container);

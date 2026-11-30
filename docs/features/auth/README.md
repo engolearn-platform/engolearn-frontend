@@ -11,7 +11,8 @@ See the [required authorization rules](../../architecture/security-authorization
 - `/login` and `/register` are public routes owned by `src/features/auth/`.
 - `/` has one app-composition owner. It uses the shared session state to show the guest landing page, a neutral pending state, public landing information with retry on session errors, or the signed-in learner homepage inside `LearningLayout`.
 - `/login` and `/register` show their forms only to guests. While AuthProvider restores the session, a gate shows a loading state or a retry action. With a confirmed identity, the gate replaces the history entry and redirects based on the server role.
-- `ADMIN` and `CONTENT_MANAGER` land in `ManagementLayout` at `/admin/topics`. A valid captured URL within Topic management or Learning Path passage management (`/admin/learning-paths/passages`) retains its path, query, and fragment. `USER` returns to a validated local destination or `/`. The `/profile` diagnostic page keeps its own in-page flow.
+- `ADMIN` and `CONTENT_MANAGER` land on the management dashboard at `/admin`. When signing in from a registered management route their role can access, they return to the original path, query, and fragment. `USER` returns to a validated local destination or `/`. The `/profile` diagnostic page keeps its own in-page flow.
+- Managers and admins can open **Trang quản trị** from the learning and public account menus. The management account menu offers **Về khu học tập**, profile and sign-out. Switching areas keeps the current session.
 - Admin topic and subscription management routes wait for session bootstrap and redirect guests to login. Topic learning routes remain public.
 - Learning and management top bars expose sign out. Local identity is cleared even when server revocation cannot be confirmed; the provider retains an error describing that outcome.
 

@@ -1,11 +1,16 @@
-import { matchPath, Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "@/core/components/shadcn/button";
 import { ROUTES } from "@shared/constants";
 import { useAuth } from "@shared/hooks";
 import { authReturnTo } from "@features/auth/utils/authReturnTo";
 import { hasRequiredRole } from "@features/auth/utils/role-policy";
+import type { AuthUserRole } from "@shared/types/auth.types";
 
-export default function GuestOnlyGuard() {
+export interface GuestOnlyGuardProps {
+  canReturnToManagement: (pathname: string, role: AuthUserRole | null) => boolean;
+}
+
+export default function GuestOnlyGuard({ canReturnToManagement }: GuestOnlyGuardProps) {
   const { user, isAuthenticated, isLoading, error, refetch } = useAuth();
   const location = useLocation();
 
@@ -17,12 +22,12 @@ export default function GuestOnlyGuard() {
   }
   if (isAuthenticated) {
     const returnTo = authReturnTo(location.state);
-    const canManageContent = hasRequiredRole(user?.role ?? null, ["CONTENT_MANAGER"]);
+    const role = user?.role ?? null;
     const pathname = returnTo.split(/[?#]/, 1)[0];
-    const isContentManagement = [ROUTES.ADMIN_TOPICS, ROUTES.ADMIN_PASSAGES, ROUTES.ADMIN_ASSESSMENT]
-      .some(base => matchPath(`${base}/*`, pathname));
-    const isAdminUserManagement = pathname === "/admin/users" && user?.role === "ADMIN";
-    return <Navigate to={canManageContent && !isContentManagement && !isAdminUserManagement ? ROUTES.ADMIN_TOPICS : returnTo} replace />;
+    const destination = hasRequiredRole(role, ["CONTENT_MANAGER"]) && !canReturnToManagement(pathname, role)
+      ? ROUTES.ADMIN_DASHBOARD
+      : returnTo;
+    return <Navigate to={destination} replace />;
   }
   return <Outlet />;
 }

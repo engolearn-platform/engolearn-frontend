@@ -2,7 +2,7 @@
 
 Mở `/admin/grammar` với tài khoản Admin hoặc Content Manager của app. Grammar dùng cùng hệ thống đăng nhập và layout quản trị với Placement.
 
-Admin đăng nhập từ trang chung được đưa vào Bộ đề Placement. Content Manager vào Grammar. Nếu mở một trang được bảo vệ trước đăng nhập, hệ thống quay lại đúng trang đó. Menu tài khoản học viên có liên kết Quản trị nội dung. Trên màn hình nhỏ, thanh đầu trang quản trị có lựa chọn Chuyển mục quản trị để vào các module theo quyền.
+Admin và Content Manager đăng nhập từ trang chung được đưa vào **Tổng quan** tại `/admin`. Nếu mở một trang quản trị được phép trước khi đăng nhập, hệ thống quay lại đúng trang đó. Menu tài khoản phía học tập có mục **Trang quản trị** và menu phía quản trị có mục **Về khu học tập**. Trên màn hình nhỏ, thanh đầu trang quản trị có lựa chọn Chuyển mục quản trị để vào các module theo quyền.
 
 - [Mười màn quản trị](00-grammar-topic-list.md)
 - [Luồng học viên và hướng dẫn chạy](../00-grammar-learning.md)

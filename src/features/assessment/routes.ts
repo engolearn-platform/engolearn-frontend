@@ -12,11 +12,13 @@ import AssessmentReviewView from "@features/assessment/views/learning/Assessment
 import AssessmentManagementLayout from "./components/AssessmentManagementLayout";
 import DraftManagementView from "./views/management/DraftManagementView";
 
-export const AssessmentRoutes: RouteObject[] = [{
+export const AssessmentManagementRoutes: RouteObject[] = [{
   element: createElement(ProtectedRoute, { allowedRoles: ["CONTENT_MANAGER"] }),
   children: [{ path: ROUTES.ADMIN_ASSESSMENT, Component: AssessmentManagementLayout,
     children: [{ index: true, Component: DraftManagementView }] }],
-}, {
+}];
+
+export const AssessmentRoutes: RouteObject[] = [{
   Component: AssessmentGate,
   children: [{
     path: ROUTES.ASSESSMENT, Component: AssessmentLearningLayout, children: [
