@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { speakingV2Service, SpeakingV2ApiError } from "@features/speaking/services/speaking-v2.service";
 import { createSpeakingAudioFrame, readSpeakingAudioFrame } from "@features/speaking/utils/speaking-audio-frame";
+import { buildSpeakingSocketUrl } from "@features/speaking/utils/speaking-socket-url";
 import type { SpeakingSession, SpeakingSocketMessage, SpeakingTurn } from "@features/speaking/types/speaking-v2.types";
 
 const PCM_BYTES_PER_MS = 32;
@@ -213,7 +214,7 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
       if (stopped) return; setConnection(retries ? "reconnecting" : "connecting");
       try {
         const { ticket } = await speakingV2Service.ticket({ sessionId, controllerEpoch }); if (stopped) return;
-        const url = new URL(activeWsPath, window.location.href); url.protocol = url.protocol === "https:" ? "wss:" : "ws:"; url.searchParams.set("ticket", ticket);
+        const url = buildSpeakingSocketUrl(activeWsPath, ticket, window.location.origin, import.meta.env.VITE_WS_BASE_URL);
         const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; socketRef.current = socket;
         socket.onopen = () => { if (stopped || socketRef.current !== socket) return; retries = 0; setConnection("connected"); void sync();
           socket.send(JSON.stringify({ type: "SYNC_SESSION", sessionId, requestId: crypto.randomUUID(), payload: {} })); };

@@ -16,7 +16,7 @@ The accepted cross-component contract is [Speaking V2 contract](../../../../docs
 
 ## Local setup and checks
 
-Run the frontend with `npm run dev`; Vite proxies `/api` and `/ws` to the configured backend. Speaking routes require an authenticated learner session. The explicit create/replacement action first requests microphone permission and releases its probe tracks. History and result screens do not access the microphone.
+Run the frontend with `npm run dev`; Vite proxies `/api` and `/ws` to the configured backend. For cloud deployments without WebSocket proxy support, set the public build-time VITE_WS_BASE_URL to the Backend WebSocket origin (wss://...). Leave it unset locally to keep the Vite proxy. REST and one-time socket ticket issuance still use the same-origin /api proxy. The backend must allow the exact frontend Origin. Changing this public setting requires rebuilding the frontend. Speaking routes require an authenticated learner session. The explicit create/replacement action first requests microphone permission and releases its probe tracks. History and result screens do not access the microphone.
 
 Run `npm run test:speaking` for fixture parity, API boundary and profile validation tests. `npm run build`, `npm run lint`, and `npm run test:auth` cover compilation, frontend conventions and protected-route behavior. These checks do not make live provider or microphone claims.
 
