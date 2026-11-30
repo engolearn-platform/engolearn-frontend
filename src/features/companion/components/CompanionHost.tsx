@@ -222,7 +222,6 @@ function EligibleCompanionHost() {
       mobile={mobile}
       onToggleWorkspace={() => setWorkspacePreferred((current) => !current)}
       onBack={goBack}
-      motion={motion}
       onSourcePeek={() => {
         focusSnapshot.current = capturePanelFocus(panelRef.current);
         const input = panelRef.current?.querySelector<HTMLTextAreaElement>("#companion-message-input");

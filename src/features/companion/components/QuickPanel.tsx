@@ -9,20 +9,17 @@ import { getEngoActivity } from "@features/companion/utils/engoActivity";
 import { CompanionHome } from "./CompanionHome";
 import { ConversationHistory } from "./ConversationHistory";
 import { ConversationView } from "./ConversationView";
-import { CompanionMemorySettings, MemoryManagement } from "./MemoryManagement";
-import { EngoMotionSettings } from "./EngoMotionSettings";
-import type { EngoMotionSettings as MotionSettings } from "@features/companion/hooks/useEngoMotionPreference";
+import { MemoryManagement } from "./MemoryManagement";
 
 interface QuickPanelProps {
   isWorkspace: boolean;
   mobile: boolean;
   onToggleWorkspace: () => void;
   onBack: () => void;
-  motion: MotionSettings;
   onSourcePeek: () => void;
 }
 
-export const QuickPanel = forwardRef<HTMLDivElement, QuickPanelProps>(function QuickPanel({ isWorkspace, mobile, onToggleWorkspace, onBack, motion, onSourcePeek }, ref) {
+export const QuickPanel = forwardRef<HTMLDivElement, QuickPanelProps>(function QuickPanel({ isWorkspace, mobile, onToggleWorkspace, onBack, onSourcePeek }, ref) {
   const { state, closePanel, minimizePanel, setMode, startNewConversation } = useCompanion();
 
   const activity = getEngoActivity(state);
@@ -54,8 +51,7 @@ export const QuickPanel = forwardRef<HTMLDivElement, QuickPanelProps>(function Q
   const subtitle = state.mode === "conversation"
     ? state.activeConversation?.title?.trim() || "Cuộc trò chuyện mới"
     : state.mode === "history" ? "Lịch sử trò chuyện"
-    : state.mode === "memory" ? "Bộ nhớ"
-    : state.mode === "settings" ? "Cài đặt Engo" : "Bạn đồng hành học tiếng Anh";
+    : state.mode === "memory" ? "Bộ nhớ" : "Bạn đồng hành học tiếng Anh";
 
   const goHome = () => {
     setMode("home");
@@ -158,7 +154,6 @@ export const QuickPanel = forwardRef<HTMLDivElement, QuickPanelProps>(function Q
               <Button type="button" variant="ghost" disabled={state.isSending || state.firstAdmissionPending} onClick={startNewConversation}>Trò chuyện mới</Button>
               <Button type="button" variant="ghost" onClick={goHome}>Trang chủ</Button>
               <Button type="button" variant="ghost" onClick={() => setMode("memory")}>Bộ nhớ</Button>
-              <Button type="button" variant="ghost" onClick={() => setMode("settings")}>Cài đặt Engo</Button>
               <Button type="button" variant="ghost" onClick={minimizePanel}><Minus aria-hidden="true" /> Thu nhỏ</Button>
             </div>
           </details>
@@ -206,9 +201,8 @@ export const QuickPanel = forwardRef<HTMLDivElement, QuickPanelProps>(function Q
           {state.mode === "history" ? <ConversationHistory /> : null}
           {state.mode === "conversation" ? <ConversationView /> : null}
           {state.mode === "memory" ? <MemoryManagement /> : null}
-          {state.mode === "settings" ? <div className="companion-settings-view"><EngoMotionSettings key={motion.preference} motion={motion} /><CompanionMemorySettings /></div> : null}
         </div>
-      <div className="companion-composer-slot" hidden={state.mode === "history" || state.mode === "memory" || state.mode === "settings"}>
+      <div className="companion-composer-slot" hidden={state.mode === "history" || state.mode === "memory"}>
         <AdaptiveComposer />
         <p className="companion-composer-caution">Engo có thể mắc sai sót. Hãy kiểm tra thông tin quan trọng.</p>
       </div>

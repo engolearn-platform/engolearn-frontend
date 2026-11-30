@@ -136,7 +136,7 @@ export class CompanionApiError extends Error {
   }
 }
 
-export type CompanionMode = "home" | "history" | "conversation" | "memory" | "settings";
+export type CompanionMode = "home" | "history" | "conversation" | "memory";
 export type CompanionStreamState = "idle" | "connecting" | "streaming" | "reconciling";
 
 export interface CompanionState {
@@ -180,6 +180,8 @@ export interface CompanionState {
   memoryError: string | null;
   automaticMemoryEnabled: boolean;
   memorySettingsLoading: boolean;
+  memorySettingsReady: boolean;
+  memorySettingsError: string | null;
   memoryOperations: CompanionMemoryOperationReceipt[];
   memoryMutationLoading: boolean;
 }
@@ -210,5 +212,6 @@ export interface CompanionContextValue {
   loadMemories: (category?: CompanionMemoryCategory | "ALL", before?: string) => Promise<void>;
   updateMemory: (memory: CompanionMemory, content: string) => Promise<boolean>;
   forgetMemory: (memory: CompanionMemory) => Promise<void>;
+  loadMemorySettings: () => Promise<void>;
   setAutomaticMemoryEnabled: (enabled: boolean) => Promise<void>;
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export type EngoMotionPreference = "system" | "on" | "off";
 const KEY = "engolearn.companion.motion.v1";
 const REDUCE = "(prefers-reduced-motion: reduce)";
+const CHANGE = "engolearn:companion-motion-change";
 
 function parse(value: string | null): EngoMotionPreference {
   return value === "on" || value === "off" ? value : "system";
@@ -23,17 +24,22 @@ export function useEngoMotionPreference() {
       if (event.key === KEY || event.key === null) setPreference(read());
     };
     media.addEventListener("change", update);
+    const sync = () => setPreference(read());
     window.addEventListener("storage", storage);
+    window.addEventListener(CHANGE, sync);
+    sync();
     update();
     return () => {
       media.removeEventListener("change", update);
       window.removeEventListener("storage", storage);
+      window.removeEventListener(CHANGE, sync);
     };
   }, []);
   const savePreference = useCallback((value: EngoMotionPreference) => {
     try {
       window.localStorage.setItem(KEY, value);
       setPreference(value);
+      window.dispatchEvent(new Event(CHANGE));
       return true;
     } catch { return false; }
   }, []);

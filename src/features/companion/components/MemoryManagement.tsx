@@ -65,16 +65,3 @@ export function MemoryManagement() {
     </section>
   );
 }
-
-export function CompanionMemorySettings() {
-  const { state, setAutomaticMemoryEnabled } = useCompanion();
-  return <section className="companion-memory-view" aria-labelledby="companion-memory-settings-title">
-    <h3 id="companion-memory-settings-title">Cài đặt bộ nhớ</h3>
-    <p className="companion-muted">Cho phép Engo lưu thông tin phù hợp từ cuộc trò chuyện để cá nhân hóa lần sau.</p>
-    {state.memoryError ? <p role="alert" className="companion-inline-error">{state.memoryError}</p> : null}
-    <label className="companion-memory-toggle">
-      <input type="checkbox" checked={state.automaticMemoryEnabled} disabled={state.memorySettingsLoading} onChange={(event) => void setAutomaticMemoryEnabled(event.target.checked)} />
-      <span><strong>Bộ nhớ tự động</strong><small>Tắt mục này không ảnh hưởng đến yêu cầu nhớ hoặc quên trực tiếp, hay việc tìm thông tin đã lưu.</small></span>
-    </label>
-  </section>;
-}

@@ -57,6 +57,8 @@ const INITIAL_STATE: CompanionState = {
   memoryError: null,
   automaticMemoryEnabled: true,
   memorySettingsLoading: false,
+  memorySettingsReady: false,
+  memorySettingsError: null,
   memoryOperations: [],
   memoryMutationLoading: false,
 };
@@ -787,15 +789,15 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
 
   const loadMemorySettings = React.useCallback(async () => {
     const identity = identityRef.current;
-    if (!isCurrent(identity)) return;
+    if (!isCurrent(identity) || operationControllers.current.has("memory-settings-save")) return;
     const requestSequence = ++memorySettingsRequestRef.current;
     const controller = beginOperation("memory-settings");
-    patch({ memorySettingsLoading: true, memoryError: null });
+    patch({ memorySettingsLoading: true, memorySettingsReady: false, memorySettingsError: null });
     try {
       const settings = await companionService.getMemorySettings(controller.signal);
-      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ automaticMemoryEnabled: settings.automaticMemoryEnabled });
-    } catch (error) {
-      if (!controller.signal.aborted && isCurrent(identity)) patch({ memoryError: toCompanionApiError(error).message });
+      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ automaticMemoryEnabled: settings.automaticMemoryEnabled, memorySettingsReady: true });
+    } catch {
+      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ memorySettingsError: "Chưa thể tải cài đặt bộ nhớ. Vui lòng thử lại." });
     } finally {
       if (operationControllers.current.get("memory-settings") === controller) operationControllers.current.delete("memory-settings");
       if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ memorySettingsLoading: false });
@@ -850,16 +852,17 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
 
   const setAutomaticMemoryEnabled = React.useCallback(async (enabled: boolean) => {
     const identity = identityRef.current;
-    if (!isCurrent(identity)) return;
+    if (!isCurrent(identity) || !stateRef.current.memorySettingsReady || stateRef.current.memorySettingsLoading
+      || enabled === stateRef.current.automaticMemoryEnabled) return;
     const requestSequence = ++memorySettingsRequestRef.current;
     operationControllers.current.get("memory-settings")?.abort();
     const controller = beginOperation("memory-settings-save");
-    patch({ memorySettingsLoading: true, memoryError: null });
+    patch({ memorySettingsLoading: true, memorySettingsError: null });
     try {
       const settings = await companionService.setMemorySettings(enabled, controller.signal);
-      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ automaticMemoryEnabled: settings.automaticMemoryEnabled });
-    } catch (error) {
-      if (!controller.signal.aborted && isCurrent(identity)) patch({ memoryError: toCompanionApiError(error).message });
+      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ automaticMemoryEnabled: settings.automaticMemoryEnabled, memorySettingsReady: true });
+    } catch {
+      if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ memorySettingsError: "Chưa thể xác nhận thay đổi bộ nhớ. Tải lại cài đặt để kiểm tra trạng thái đã lưu." });
     } finally {
       if (operationControllers.current.get("memory-settings-save") === controller) operationControllers.current.delete("memory-settings-save");
       if (!controller.signal.aborted && isCurrent(identity) && memorySettingsRequestRef.current === requestSequence) patch({ memorySettingsLoading: false });
@@ -871,8 +874,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     if (mode === "home") void loadHome();
     if (mode === "history") void loadHistory();
     if (mode === "memory") void loadMemories(stateRef.current.memoryCategory);
-    if (mode === "settings") void loadMemorySettings();
-  }, [loadHistory, loadHome, loadMemories, loadMemorySettings, patch]);
+  }, [loadHistory, loadHome, loadMemories, patch]);
 
   const openPanel = React.useCallback(() => {
     if (!authorizedRef.current) return;
@@ -939,10 +941,11 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     loadMemories,
     updateMemory,
     forgetMemory,
+    loadMemorySettings,
     setAutomaticMemoryEnabled,
   }), [renderState, availableContext, registerScreenContext, attachAvailableContext, removeAttachedContext, openPanel, closePanel, minimizePanel, setMode, setDraft, loadHome, loadHistory, loadMoreHistory,
     openConversation, loadOlderMessages, startNewConversation, checkFirstAdmission, deleteConversation, submitTurn, retryTurn, stopTurn, loadQuota,
-    loadMemories, updateMemory, forgetMemory, setAutomaticMemoryEnabled]);
+    loadMemories, updateMemory, forgetMemory, loadMemorySettings, setAutomaticMemoryEnabled]);
 
   return <CompanionContext.Provider value={contextValue}>{children}</CompanionContext.Provider>;
 }
