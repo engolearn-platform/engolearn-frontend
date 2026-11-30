@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { createServer } from "vite";
-let dom, vite, auth, companion;
+let dom, vite, auth, companion, composer, activity;
 before(async () => {
   dom = new JSDOM("<!doctype html><body></body>", { url: "https://engolearn.test/" });
   globalThis.window = dom.window; globalThis.document = dom.window.document;
@@ -12,8 +12,11 @@ before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: "custom" });
   auth = await vite.ssrLoadModule("/src/shared/hooks/useAuth.tsx");
   companion = await vite.ssrLoadModule("/src/features/companion/state/CompanionProvider.tsx");
+  composer = await vite.ssrLoadModule("/src/features/companion/components/AdaptiveComposer.tsx");
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  activity = await vite.ssrLoadModule("/src/features/companion/utils/engoActivity.ts");
 });
-after(async () => { await vite?.close(); dom?.window.close(); delete globalThis.window; delete globalThis.document; delete globalThis.IS_REACT_ACT_ENVIRONMENT; });
+after(async () => { await vite?.close(); dom?.window.close(); delete globalThis.window; delete globalThis.document; delete globalThis.IS_REACT_ACT_ENVIRONMENT; delete globalThis.ResizeObserver; });
 const now = "2026-11-27T00:00:00Z";
 const conversation = (id, title, messageCount = 0) => ({ id, title, createdAt: now, updatedAt: now, messageCount, maxMessages: 100, warningThreshold: 80 });
 const envelope = data => Response.json({ data });
@@ -26,7 +29,7 @@ const statusFor = (req, state = "ACTIVE") => ({
   assistantMessage: state === "COMPLETED" ? { id: "a1", sequence: 2, role: "ASSISTANT", content: "answer", createdAt: now } : null,
   retryEligible: state === "INCOMPLETE"
 });
-async function mount(t, onFirst, onMessages = () => envelope({ items: [], nextBeforeSequence: null })) {
+async function mount(t, onFirst, onMessages = () => envelope({ items: [], nextBeforeSequence: null }), config = {}) {
   const calls = []; let current, currentAuth, first, result, account = true;
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const path = new URL(url, "https://engolearn.test/").pathname;
@@ -45,16 +48,16 @@ async function mount(t, onFirst, onMessages = () => envelope({ items: [], nextBe
     if (path === "/api/v1/companion/first-turns/"+first?.turnId+"/cancel") {
       result = statusFor(first, "CANCELLED"); return envelope(result);
     }
-    if (path === "/api/v1/companion/first-turns/"+first?.turnId) return result ? envelope(result) : problem(404, "FIRST_TURN_NOT_FOUND");
+    if (path === "/api/v1/companion/first-turns/"+first?.turnId) return config.onReceipt ? config.onReceipt(result) : result ? envelope(result) : problem(404, "FIRST_TURN_NOT_FOUND");
     if (path.endsWith("/turns")) return problem(429, "QUOTA_EXHAUSTED");
     throw new Error("Unexpected path "+method+" "+path);
   });
   dom.window.confirm = () => true;
-  function Probe() { current = companion.useCompanion(); currentAuth = auth.useAuth(); return null; }
+  function Probe() { current = companion.useCompanion(); currentAuth = auth.useAuth(); return config.renderComposer ? h(composer.AdaptiveComposer) : null; }
   const el = document.createElement("div"); document.body.appendChild(el); const root = createRoot(el);
   await act(async () => { root.render(h(auth.AuthProvider, null, h(companion.CompanionProvider, null, h(Probe)))); });
   t.after(async () => { await act(async () => root.unmount()); el.remove(); });
-  return { get c() { return current; }, get auth() { return currentAuth; }, calls, get first() { return first; } };
+  return { get c() { return current; }, get auth() { return currentAuth; }, calls, get first() { return first; }, el };
 }
 test("lazy New Chat is local; Home send creates independent canonical first turn", async t => {
   const m = await mount(t, (req, opts, set) => {
@@ -186,4 +189,69 @@ test("failed prepend and late same-conversation page after reopen do not pollute
   assert.deepEqual(m.c.state.messages.map(x=>x.id),["m3","m4"]);
   await act(async()=>m.c.loadOlderMessages());
   assert.deepEqual(m.c.state.messages.map(x=>x.id),["m1","m2","m3","m4"]);
+});
+
+test("successful first reply keeps recovery controls hidden while receipt is delayed", {timeout: 10000}, async t => {
+  let started, release;
+  const ready = new Promise(resolve => { started = resolve; });
+  const m = await mount(t, (req, opts, set) => {
+    const completed = statusFor(req, "COMPLETED"); set(completed);
+    return sse(["admitted", statusFor(req)], ["delta", { text: "answer" }], ["completed", { turnId: req.turnId, assistantMessage: completed.assistantMessage, messageCount: 2, maxMessages: 100, warning: false }]);
+  }, undefined, { renderComposer: true, onReceipt: result => { started(); return new Promise(resolve => { release = () => resolve(envelope(result)); }); } });
+  await act(async () => { m.c.startNewConversation(); m.c.setDraft("first"); });
+  let sending;
+  await act(async () => { sending = m.c.submitTurn(); await Promise.race([ready, new Promise((_, reject) => setTimeout(() => reject(Error("Receipt not requested")), 2500))]); });
+  assert.equal(m.c.state.stream, "reconciling");
+  assert.equal(m.c.state.firstAdmissionPending, true);
+  assert.equal(m.c.state.firstRecoveryRequired, false);
+  assert.deepEqual(m.c.state.messages.map(x => x.id), ["u1", "a1"]);
+  assert.equal(activity.getEngoActivity(m.c.state), null);
+  assert.equal(m.el.querySelector(".companion-composer-feedback"), null);
+  await act(async () => m.c.setDraft("next draft"));
+  assert.equal(m.c.state.canSubmit, false);
+  await act(async () => { release(); await sending; });
+  assert.equal(m.c.state.stream, "idle");
+  assert.equal(m.c.state.firstAdmissionPending, false);
+  assert.equal(m.c.state.firstRecoveryRequired, false);
+  assert.equal(m.el.querySelector(".companion-composer-feedback"), null);
+  assert.equal(m.c.state.draft, "next draft");
+  assert.equal(m.c.state.canSubmit, true);
+});
+
+test("lost first receipt only exposes recovery after verification fails, retains controls during explicit recheck", {timeout: 10000}, async t => {
+  let started, release, checks=0;
+  const ready = new Promise(resolve => { started = resolve; });
+  const m = await mount(t, () => problem(503, "SERVER_UNAVAILABLE"), undefined, {
+    renderComposer: true,
+    onReceipt: () => {
+      checks++;
+      if (checks === 1) return problem(503, "STATUS_UNAVAILABLE");
+      started();
+      return new Promise(resolve => { release = () => resolve(problem(503, "STATUS_UNAVAILABLE")); });
+    }
+  });
+  await act(async () => { m.c.startNewConversation(); m.c.setDraft("unknown"); });
+  await act(async () => m.c.submitTurn());
+  assert.equal(m.c.state.firstAdmissionPending, true);
+  assert.equal(m.c.state.firstRecoveryRequired, true);
+  assert.equal(m.c.state.canSubmit, false);
+  const feedback = m.el.querySelector(".companion-composer-feedback");
+  assert.ok(feedback);
+  assert.equal(feedback.querySelector("button").disabled, false);
+  let checking;
+  await act(async () => { checking=m.c.checkFirstAdmission(false); await Promise.race([ready, new Promise((_, reject) => setTimeout(() => reject(Error("Recheck not requested")), 2500))]); });
+  assert.equal(m.c.state.stream, "reconciling");
+  assert.equal(m.c.state.firstRecoveryRequired, true);
+  assert.equal(m.el.querySelector(".companion-composer-feedback"), feedback);
+  assert.ok([...feedback.querySelectorAll("button")].every(b => b.disabled));
+  await act(async () => { release(); await checking; });
+  assert.equal(m.c.state.stream, "idle");
+  assert.equal(m.c.state.firstRecoveryRequired, true);
+  assert.equal(feedback.querySelector("button").disabled, false);
+  await act(async () => m.c.checkFirstAdmission(true));
+  assert.equal(m.c.state.firstRecoveryRequired, false);
+  assert.equal(m.c.state.firstAdmissionPending, false);
+  assert.equal(m.el.querySelector(".companion-composer-feedback"), null);
+  assert.equal(m.c.state.draft, "unknown");
+  assert.equal(m.c.state.canSubmit, true);
 });

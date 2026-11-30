@@ -165,7 +165,10 @@ export interface CompanionState {
   isMessagesLoading: boolean;
   isQuotaLoading: boolean;
   isSending: boolean;
+  /** Locks the first-turn request until its canonical receipt is reconciled. */
   firstAdmissionPending: boolean;
+  /** Explicit user recovery is needed; ordinary automatic reconciliation is not a warning. */
+  firstRecoveryRequired: boolean;
   /** Local, unacknowledged submission preview, never a persisted message. */
   pendingQuestion: { turnId: string; content: string; contextLabel?: string } | null;
   isAtCapacity: boolean;

@@ -46,6 +46,7 @@ const INITIAL_STATE: CompanionState = {
   isQuotaLoading: false,
   isSending: false,
   firstAdmissionPending: false,
+  firstRecoveryRequired: false,
   pendingQuestion: null,
   isAtCapacity: false,
   canSubmit: false,
@@ -455,7 +456,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         firstRequestRef.current = null;
         pendingTurnRef.current = null;
         if (draftOriginRef.current === "first:" + request.turnId) draftOriginRef.current = null;
-        patch({ firstAdmissionPending: false, pendingQuestion: null, activeConversation: null, messages: [],
+        patch({ firstAdmissionPending: false, firstRecoveryRequired: false, pendingQuestion: null, activeConversation: null, messages: [],
           stream: "idle", isSending: false, partialText: "", incomplete: false, retryAvailable: false,
           statusCode: null, error: status.state === "CANCELLED"
             ? "Đã hủy trước khi gửi. Bạn có thể tiếp tục chỉnh sửa bản nháp."
@@ -463,11 +464,11 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!acceptFirst(request, status)) {
-        patch({ stream: "idle", isSending: false, error: "Không thể xác nhận đúng yêu cầu đầu tiên. Hãy kiểm tra lại." });
+        patch({ stream: "idle", isSending: false, firstRecoveryRequired: true, error: "Không thể xác nhận đúng yêu cầu đầu tiên. Hãy kiểm tra lại." });
         return;
       }
       if (status.state === "ACTIVE") {
-        patch({ stream: "idle", isSending: false, error: "Tin nhắn đã được nhận; chưa xác nhận được kết quả. Hãy kiểm tra lại." });
+        patch({ stream: "idle", isSending: false, firstRecoveryRequired: true, error: "Tin nhắn đã được nhận; chưa xác nhận được kết quả. Hãy kiểm tra lại." });
         return;
       }
       if (status.conversation && status.conversation.messageCount > (status.assistantMessage ? 2 : 1)) {
@@ -478,13 +479,13 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
       const canRetry = status.state === "INCOMPLETE" && status.retryEligible && request.retryable;
       pendingTurnRef.current = canRetry && pendingTurnRef.current ? { ...pendingTurnRef.current, retryAvailable: true } : null;
       firstRequestRef.current = null;
-      patch({ firstAdmissionPending: false, stream: "idle", isSending: false,
+      patch({ firstAdmissionPending: false, firstRecoveryRequired: false, stream: "idle", isSending: false,
         retryAvailable: canRetry, partialText: status.state === "COMPLETED" ? "" : stateRef.current.partialText, incomplete: status.state === "INCOMPLETE" && !!stateRef.current.partialText, statusCode: null,
         error: status.state === "COMPLETED" ? null : "Tin nhắn đã được ghi nhận nhưng phản hồi chưa hoàn tất." });
       void loadHome();
     } catch {
       if (!controller.signal.aborted && isCurrent(request.identity) && firstRequestRef.current === request) {
-        patch({ firstAdmissionPending: true, stream: "idle", isSending: false,
+        patch({ firstAdmissionPending: true, firstRecoveryRequired: true, stream: "idle", isSending: false,
           error: "Chưa xác nhận được yêu cầu. Kiểm tra lại hoặc hủy nếu chưa được nhận." });
       }
     } finally {
@@ -528,7 +529,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
     const controller = new AbortController();
     turnControllerRef.current = controller;
     patch({ mode: "conversation", activeConversation: null, messages: [], messagesBeforeSequence: null,
-      hasOlderMessages: false, isMessagesLoading: false, firstAdmissionPending: true, isSending: true,
+      hasOlderMessages: false, isMessagesLoading: false, firstAdmissionPending: true, firstRecoveryRequired: false, isSending: true,
       pendingQuestion: { turnId: request.turnId, content: request.content, contextLabel: current.attachedContext?.label },
       stream: "connecting", error: null, statusCode: null, partialText: "", incomplete: false, retryAvailable: false });
     try {
@@ -560,7 +561,8 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
             messages: value.messages.some(message => message.id === assistant.id) ? value.messages : [...value.messages, assistant],
             activeConversation: value.activeConversation ? { ...value.activeConversation,
               messageCount: event.data.messageCount, maxMessages: event.data.maxMessages } : null,
-            partialText: "", statusCode: null, stream: "idle", isSending: false,
+            // The reply is canonical, but receipt reconciliation still owns the request lock.
+            partialText: "", statusCode: null, stream: "reconciling", isSending: false,
           }));
         }
       });
@@ -574,7 +576,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
           firstRequestRef.current = null;
           pendingTurnRef.current = null;
           if (draftOriginRef.current === "first:" + request.turnId) draftOriginRef.current = null;
-          patch({ firstAdmissionPending: false, pendingQuestion: null, stream: "idle", isSending: false, error: problem.message });
+          patch({ firstAdmissionPending: false, firstRecoveryRequired: false, pendingQuestion: null, stream: "idle", isSending: false, error: problem.message });
         }
       }
     } finally {

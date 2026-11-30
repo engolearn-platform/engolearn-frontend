@@ -76,3 +76,7 @@ Companion overflow → Cài đặt Engo includes a separate device-local movemen
 ### Chat activity presentation and return to latest
 
 The return-to-latest arrow is an overlay in the transcript's bottom-right corner; it does not consume scrolling height. Accessible name and keyboard behavior are retained. A presentation-only activity selector reflects pending submission, accepted thinking, existing ASSESSMENT_LOOKUP, streaming response and reconciliation. Header, collapsed launcher and active assistant message share these real states; the approved thinking raster is a discrete pose, not a new animation. Historical messages remain static. No additional tool statuses, backend changes or simulated activity.
+
+### First-turn reconciliation feedback
+
+firstAdmissionPending remains the request lock until the first-turn receipt is reconciled. firstRecoveryRequired is set only when automatic verification cannot establish a terminal outcome; it controls the composer recovery block. Normal completion moves atomically into reconciliation, keeps the canonical reply visible and leaves the composer height and header title stable. An explicit recovery check keeps the recovery controls visible but disabled while checking, then clears them on a resolved receipt. Known rejections and cancellation preserve the existing draft/identity fences. No timer or backend contract change.

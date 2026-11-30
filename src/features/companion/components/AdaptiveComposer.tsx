@@ -100,7 +100,7 @@ export function AdaptiveComposer() {
       className={`companion-composer ${isExpanded ? "companion-composer-expanded" : ""} ${showContextAction ? "companion-composer-has-context" : ""}`}
       onSubmit={handleSubmit}
     >
-      {state.firstAdmissionPending && !state.isSending ? (
+      {state.firstRecoveryRequired ? (
         <div className="companion-composer-feedback" role="status">
           <span>Đang xác minh yêu cầu đầu tiên.</span>
           <Button type="button" variant="ghost" disabled={state.stream === "reconciling"} onClick={() => void checkFirstAdmission(false)}>Kiểm tra lại</Button>
