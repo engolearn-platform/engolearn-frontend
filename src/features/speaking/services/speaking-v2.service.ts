@@ -26,11 +26,11 @@ const scopeParams = (scope: SpeakingScope) => ({ scopeType: scope.type, topicId:
   ...(scope.topicItemId ? { topicItemId: scope.topicItemId } : {}) });
 
 export const speakingV2Service = {
-  availability: (scope: SpeakingScope) => request<SpeakingAvailability>("/availability", "GET", undefined, scopeParams(scope)),
+  availability: (scope: SpeakingScope, signal?: AbortSignal) => request<SpeakingAvailability>("/availability", "GET", undefined, scopeParams(scope), signal),
   create: (scope: SpeakingScope, clientRequestId = crypto.randomUUID()) => request<SpeakingSession>("/sessions", "POST", { scope, clientRequestId }),
   replace: (scope: SpeakingScope, sessionId: string, controllerEpoch: number, clientRequestId = crypto.randomUUID()) =>
     request<SpeakingSession | { status: "REPLACING"; sessionId: string }>("/sessions/replace", "POST", { scope, clientRequestId, sessionId, controllerEpoch }),
-  get: (sessionId: string) => request<SpeakingSession>(`/sessions/${enc(sessionId)}`),
+  get: (sessionId: string, signal?: AbortSignal) => request<SpeakingSession>(`/sessions/${enc(sessionId)}`, "GET", undefined, undefined, signal),
   resume: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">, clientRequestId = crypto.randomUUID()) =>
     request<SpeakingSession>(`/sessions/${enc(session.sessionId)}/resume`, "POST", { clientRequestId, controllerEpoch: session.controllerEpoch }),
   ticket: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">) =>
