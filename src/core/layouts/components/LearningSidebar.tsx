@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@shared/utils";
 import LearningNavContent from "./LearningNavContent";
@@ -102,17 +102,6 @@ export default function LearningSidebar({
         isAuthenticated={isAuthenticated}
         showAccount={false}
       />
-      <div className="flex shrink-0 justify-center border-t border-outline-variant p-2">
-        <button
-          type="button"
-          aria-label="Cài đặt (chưa khả dụng)"
-          title="Cài đặt (chưa khả dụng)"
-          disabled
-          className="flex size-12 items-center justify-center rounded-xl text-on-surface-variant/70"
-        >
-          <Settings className="size-5" aria-hidden="true" />
-        </button>
-      </div>
     </aside>
   );
 }

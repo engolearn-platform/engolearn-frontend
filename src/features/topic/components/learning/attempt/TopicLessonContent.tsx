@@ -3,6 +3,7 @@ import { BookOpen, ImageOff, MessageCircle, Quote, Volume2 } from "lucide-react"
 import { Button } from "@/core/components/shadcn/button";
 import { MemoryTipCard } from "@features/topic/components/learning/MemoryTipCard";
 import { lessonUnits } from "@features/topic/utils/topic-lesson";
+import { createLessonAudioPlayback, playableLessonMediaUrl as mediaUrl } from "@features/topic/utils/topic-audio-playback";
 import type { LessonContentDto, PositionDto, QuickCheckDto } from "@features/topic/types/topic-api.types";
 
 const card = "space-y-5 rounded-2xl border border-learning-outline bg-surface-container-lowest p-5 shadow-sm md:p-6";
@@ -11,10 +12,6 @@ function HighlightWord({ text, word }: { text: string; word: string }) {
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.split(new RegExp(`(${escaped})`, "gi")).map((part, index) => part.toLocaleLowerCase() === word.toLocaleLowerCase() ? <span key={index} className="font-semibold text-primary">{part}</span> : part);
 }
-function mediaUrl(url: string | null | undefined) {
-  if (!url) return undefined;
-  try { const parsed = new URL(url); return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : undefined; } catch { return undefined; }
-}
 export function LessonImage({ url, alt }: { url: string | null; alt: string }) {
   const [failed, setFailed] = useState(false);
   const source = mediaUrl(url);
@@ -22,31 +19,36 @@ export function LessonImage({ url, alt }: { url: string | null; alt: string }) {
   return failed ? <div className="flex aspect-video items-center justify-center rounded-xl bg-surface text-on-surface-variant"><ImageOff className="size-6" aria-hidden="true" /><span className="ml-2">Không tải được ảnh</span></div> :
     <img src={source} alt={alt} onError={() => setFailed(true)} className="aspect-video w-full rounded-xl object-cover" />;
 }
-export function LessonAudio({ url, label, showUnavailable = false }: { url: string | null; label: string; showUnavailable?: boolean }) {
+function LessonAudioPlayer({ sources, label, showUnavailable, missing = 0 }: { sources: readonly string[]; label: string; showUnavailable: boolean; missing?: number }) {
   const player = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { const audio = player.current; return () => { audio?.pause(); }; }, [url]);
-  const source = mediaUrl(url);
-  if (!source) return showUnavailable ? <Button type="button" variant="outline" disabled aria-label={label + " · Chưa có audio"} className="min-h-12 whitespace-normal rounded-xl"><Volume2 className="size-4 shrink-0" aria-hidden="true" />Chưa có audio</Button> : null;
-  const toggle = () => {
-    const audio = player.current;
-    if (!audio) return;
-    if (playing) audio.pause();
-    else {
-      // Keep only one pronunciation/dialogue playing in this lesson.
-      document.querySelectorAll("audio[data-topic-audio]").forEach(other => { if (other !== audio) (other as HTMLAudioElement).pause(); });
-      setFailed(false);
-      void audio.play().catch(() => setFailed(true));
-    }
-  };
+  const playback = useRef<ReturnType<typeof createLessonAudioPlayback> | null>(null);
+  const [state, setState] = useState<"idle" | "playing" | "failed">("idle");
+  useEffect(() => {
+    if (!player.current) return;
+    const controller = createLessonAudioPlayback(player.current, setState);
+    playback.current = controller;
+    return () => { controller.dispose(); playback.current = null; };
+  }, []);
+  if (!sources.length) return showUnavailable ? <Button type="button" variant="outline" disabled aria-label={label + " · Chưa có audio"} className="min-h-12 whitespace-normal rounded-xl"><Volume2 className="size-4 shrink-0" aria-hidden="true" />Chưa có audio</Button> : null;
+  const playing = state === "playing";
   return <div>
-    <audio ref={player} data-topic-audio src={source} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setPlaying(false); }} />
-    <Button type="button" variant="outline" onClick={toggle} aria-pressed={playing} className="min-h-12 whitespace-normal rounded-xl">
+    <audio ref={player} data-topic-audio preload="none" />
+    <Button type="button" variant="outline" onClick={() => playing ? playback.current?.stop() : playback.current?.start(sources)} aria-pressed={playing} className="min-h-12 whitespace-normal rounded-xl">
       <Volume2 className="size-4 shrink-0" aria-hidden="true" />{playing ? "Dừng · " : ""}{label}
     </Button>
-    {failed && <p role="status" className="mt-1 text-label-sm text-on-surface-variant">Không phát được âm thanh. Bạn vẫn có thể tiếp tục học.</p>}
+    {missing > 0 && <p className="mt-1 text-label-sm text-on-surface-variant">{missing} câu chưa có audio, sẽ được bỏ qua.</p>}
+    {state === "failed" && <p role="status" className="mt-1 text-label-sm text-on-surface-variant">Không phát được âm thanh. Bạn vẫn có thể tiếp tục học.</p>}
   </div>;
+}
+
+export function LessonAudio({ url, label, showUnavailable = false }: { url: string | null; label: string; showUnavailable?: boolean }) {
+  const source = mediaUrl(url);
+  return <LessonAudioPlayer key={source ?? ""} sources={source ? [source] : []} label={label} showUnavailable={showUnavailable} />;
+}
+
+function DialogueAudio({ urls, label }: { urls: (string | null)[]; label: string }) {
+  const sources = urls.map(mediaUrl).filter((url): url is string => Boolean(url));
+  return <LessonAudioPlayer key={JSON.stringify(urls)} sources={sources} label={label} showUnavailable missing={urls.length - sources.length} />;
 }
 function QuickCheck({ quiz, readOnly }: { quiz: QuickCheckDto; readOnly: boolean }) {
   const [answer, setAnswer] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function TopicLessonContent({ content, position, readOnly = false }: { co
         {context.promptingQuestion && <p className="flex items-start gap-3 rounded-xl border border-learning-mint-border bg-learning-mint p-4 text-body-md font-semibold leading-relaxed text-primary"><MessageCircle className="mt-1 size-5 shrink-0" aria-hidden="true" /><span>{context.promptingQuestion}</span></p>}
       </section>
       {context.dialogue.length > 0 && <section className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-headline-sm font-semibold"><MessageCircle className="size-5 text-primary" aria-hidden="true" />Hội thoại mẫu</h2><LessonAudio url={context.dialogueAudioUrl} label="Nghe toàn bộ hội thoại" showUnavailable /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-headline-sm font-semibold"><MessageCircle className="size-5 text-primary" aria-hidden="true" />Hội thoại mẫu</h2><DialogueAudio key={content.topicItemVersionId} urls={context.dialogue.map(line => line.audioUrl)} label="Nghe toàn bộ hội thoại" /></div>
         <div className="flex flex-col gap-5">{context.dialogue.map((line, index) => {
           const learner = /customer|learner|student|^you$/i.test(line.speaker);
           const messageColumn = learner ? "col-start-1" : "col-start-2";

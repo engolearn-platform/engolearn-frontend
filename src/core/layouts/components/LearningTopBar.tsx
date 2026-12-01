@@ -1,7 +1,8 @@
 import * as React from "react";
-import { LogOut, Menu, UserRound } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ROUTES } from "@shared/constants";
+import { HasRole } from "@features/auth/contract";
 import { useAuth } from "@shared/hooks";
 import { matchLearningRoute } from "./learningNav";
 
@@ -129,12 +130,13 @@ export default function LearningTopBar({ cefr, onMenuOpen, menuButtonRef }: Lear
                 {auth.isAuthenticated ? (
                   <>
                     <p className="truncate px-3 py-2 text-xs text-on-surface-variant">{auth.user?.email}</p>
-                    {(auth.isAdmin() || auth.isContentManager()) && (
-                      <Link to={auth.isAdmin() ? "/admin/placement/test-sets" : ROUTES.ADMIN_GRAMMAR}
+                    <HasRole allowedRoles={["CONTENT_MANAGER"]}>
+                      <Link to={ROUTES.ADMIN_DASHBOARD}
                         onClick={() => setAccountOpen(false)} className={accountActionClass}>
-                        Quản trị nội dung
+                        <LayoutDashboard className="size-4" aria-hidden="true" />
+                        Trang quản trị
                       </Link>
-                    )}
+                    </HasRole>
                     <Link to={ROUTES.PROFILE} onClick={() => setAccountOpen(false)} className={accountActionClass}>
                       <UserRound className="size-4" aria-hidden="true" />
                       Hồ sơ cá nhân

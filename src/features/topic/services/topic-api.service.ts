@@ -3,7 +3,6 @@ import type {
   AdvanceContentRequestDto,
   AnswerQuizRequestDto,
   AttemptDto,
-  CefrLevelDto,
   CompleteAttemptRequestDto,
   CurrentQuizDto,
   ItemResultDto,
@@ -26,7 +25,7 @@ import { createTopicApiClient } from "./topic-api-client.ts";
 import type { TopicApiClientOptions, TopicMutationOptions } from "./topic-api-client.ts";
 
 export interface TopicBrowseQuery {
-  level?: CefrLevelDto;
+  level?: string;
   keyword?: string;
   sort?: "recommended" | "duration";
   limit?: number;

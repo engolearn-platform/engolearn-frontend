@@ -6,6 +6,7 @@ import { Card } from "@shared/components/Card";
 import { ROUTES } from "@shared/constants";
 import { useAuth, useFetch } from "@shared/hooks";
 import { useMySubscription } from "@features/subscription/contract";
+import { ProfileEngoSettings } from "@features/companion/contract";
 import { profileService } from "@features/auth/services/profile.service";
 import type { UserProfile } from "@features/auth/services/profile.service";
 
@@ -80,7 +81,7 @@ export default function ProfileDashboard({ user, pending, message, notice, onLog
   return <main className="min-h-screen bg-surface px-5 py-8 text-on-surface md:py-12">
     <div className="mx-auto max-w-6xl space-y-6 md:space-y-8">
       <Link to={ROUTES.HOME} className="inline-flex min-h-12 items-center gap-2 text-body-md font-semibold text-primary underline-offset-4 hover:underline"><ArrowLeft aria-hidden="true" className="size-5" />Trang chủ</Link>
-      <header className="space-y-2"><h1 className="text-headline-lg font-bold">Hồ sơ cá nhân</h1><p className="text-body-md text-on-surface-variant">{showLearnerLevel ? "Thông tin tài khoản, trình độ và quyền lợi của bạn." : "Thông tin tài khoản của bạn."}</p></header>
+      <header className="space-y-2"><h1 className="text-headline-lg font-bold">Hồ sơ cá nhân</h1><p className="text-body-md text-on-surface-variant">{showLearnerLevel ? "Thông tin tài khoản, trình độ, quyền lợi và cài đặt cá nhân." : "Thông tin tài khoản của bạn."}</p></header>
 
       <Card className="rounded-2xl border-learning-outline bg-white p-5 md:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -116,9 +117,12 @@ export default function ProfileDashboard({ user, pending, message, notice, onLog
         </Card>
       </div>}
 
-      <Button type="button" variant="outline" className="min-h-12 border-error/20 bg-error-container/30 text-error hover:bg-error-container" disabled={pending} onClick={onLogout}><LogOut aria-hidden="true" />Đăng xuất tài khoản</Button>
+      {showLearnerLevel && <ProfileEngoSettings />}
       {notice && <p role="status" className="text-body-md text-on-surface-variant">{notice}</p>}
       <details className="rounded-2xl border border-learning-outline bg-white p-5"><summary className="cursor-pointer font-semibold">Thông tin phiên đăng nhập (Kỹ thuật)</summary><div className="mt-5 space-y-4 border-t border-learning-outline pt-5"><p className="break-all text-body-md text-on-surface-variant">ID tài khoản: {user.id}</p><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" className="min-h-12" disabled={pending} onClick={onCheckSession}>Kiểm tra phiên</Button><Button type="button" variant="outline" className="min-h-12" disabled={pending} onClick={onRefreshSession}>Làm mới phiên</Button><Button type="button" variant="outline" className="min-h-12" disabled={pending} onClick={() => window.location.reload()}>Tải lại trang</Button></div>{message && <p role="alert" className="text-body-md text-error">{message}</p>}</div></details>
+      <div className="flex justify-end">
+        <Button type="button" variant="outline" className="min-h-12 border-error/20 bg-error-container/30 text-error hover:bg-error-container" disabled={pending} onClick={onLogout}><LogOut aria-hidden="true" />Đăng xuất tài khoản</Button>
+      </div>
     </div>
   </main>;
 }

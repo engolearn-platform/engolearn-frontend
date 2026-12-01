@@ -3,14 +3,15 @@ import type { CefrLevelDto, TopicCardDto, TopicPageDto, MyTopicCountsDto, TopicI
 import { ROUTES } from "@shared/constants";
 
 export const TOPIC_LEVELS: readonly CefrLevelDto[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+export const TOPIC_FILTER_LEVELS: readonly CefrLevelDto[] = ["A1", "A2", "B1", "B2"];
 export type CatalogPage = TopicPageDto & { counts?: MyTopicCountsDto };
 export function readTopicFilters(parameters: URLSearchParams, level: CefrLevelDto | null) {
-  const raw = parameters.get("level") ?? "all";
-  const selected = raw === "mine" && level ? "mine" : TOPIC_LEVELS.includes(raw as CefrLevelDto) ? raw : "all";
+  const raw = parameters.get("level")?.trim() || "all";
+  const selected = raw === "mine" && !level ? "all" : raw;
   return {
     keyword: parameters.get("q")?.trim() ?? "",
     selectedLevel: selected,
-    level: selected === "mine" ? level ?? undefined : selected === "all" ? undefined : selected as CefrLevelDto,
+    level: selected === "mine" ? level ?? undefined : selected === "all" ? undefined : selected,
     sort: parameters.get("sort") === "duration" ? "duration" as const : "recommended" as const,
   };
 }

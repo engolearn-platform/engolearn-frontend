@@ -1,8 +1,9 @@
-import { Bell, ChevronRight, User } from "lucide-react";
-import { useLocation, useNavigate } from "react-router";
+import { Bell, BookOpenText, ChevronRight, LogOut, UserRound } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { AccountDisclosure, accountActionClass } from "@shared/components/AccountDisclosure";
 import { ROUTES } from "@shared/constants";
 import { useAuth } from "@shared/hooks";
-import { MANAGEMENT_CONTENT_NAV_ITEMS, MANAGEMENT_PLACEMENT_NAV_ITEMS, MANAGEMENT_SYSTEM_NAV_ITEMS } from "./managementNav";
+import { MANAGEMENT_ADMIN_NAV_ITEMS, MANAGEMENT_CONTENT_NAV_ITEMS, MANAGEMENT_PLACEMENT_NAV_ITEMS, MANAGEMENT_SYSTEM_NAV_ITEMS } from "./managementNav";
 
 interface ManagementTopBarProps {
   userName?: string;
@@ -20,16 +21,21 @@ export default function ManagementTopBar({
   const auth = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const sectionLabel = pathname.startsWith(ROUTES.ADMIN_GRAMMAR) ? "Quản lý Ngữ pháp" : "Quản lý chủ đề";
+  const sectionLabel = pathname === ROUTES.ADMIN_DASHBOARD ? "Tổng quan"
+    : pathname === "/admin/users" ? "Quản lý người dùng"
+    : pathname.startsWith(ROUTES.ADMIN_LEARNING_PATH_QUESTIONS) ? "Quản lý câu hỏi Learning Path"
+    : pathname.startsWith(ROUTES.ADMIN_PASSAGES) ? "Quản lý kho passages"
+    : pathname.startsWith(ROUTES.ADMIN_GRAMMAR) ? "Quản lý Ngữ pháp" : "Quản lý chủ đề";
   const navigation = [
     { label: "Nội dung học", items: MANAGEMENT_CONTENT_NAV_ITEMS },
     ...(auth.isAdmin() ? [
       { label: "Placement Test", items: MANAGEMENT_PLACEMENT_NAV_ITEMS },
       { label: "Hệ thống", items: MANAGEMENT_SYSTEM_NAV_ITEMS },
+      { label: "Quản trị người dùng", items: MANAGEMENT_ADMIN_NAV_ITEMS },
     ] : []),
   ];
   const selected = navigation.flatMap(group => group.items)
-    .filter(item => item.to === "/admin" ? pathname === item.to : pathname.startsWith(item.to))
+    .filter(item => item.end ? pathname === item.to : pathname.startsWith(item.to))
     .sort((left, right) => right.to.length - left.to.length)[0]?.to ?? "";
   async function handleSignOut() {
     await auth.logout();
@@ -60,21 +66,27 @@ export default function ManagementTopBar({
           <Bell className="size-[22px]" aria-hidden="true" />
           <span className="absolute top-2 right-2 size-2 rounded-full bg-secondary-container" aria-hidden="true" />
         </button>
-        <span className="flex items-center gap-2 pl-2">
-          <span className="hidden min-w-0 max-w-56 flex-col text-right md:flex">
-            <span className="truncate text-label-lg leading-tight font-semibold text-on-surface">
-              {userName ?? auth.user?.email}
-            </span>
-            <span className="text-label-sm leading-none text-on-surface-variant">
-              {userRole ?? (auth.isAdmin() ? "Quản trị viên" : "Quản lý nội dung")}
-            </span>
-          </span>
-          <span className="flex size-8 items-center justify-center rounded-full bg-primary">
-            <User className="size-[18px] text-on-primary" aria-hidden="true" />
-          </span>
-        </span>
-        <button type="button" onClick={() => { void navigate(ROUTES.PROFILE); }} className="min-h-12 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-semibold text-primary hover:bg-learning-mint">Profile</button>
-        <button type="button" onClick={handleSignOut} className="min-h-10 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-semibold text-primary hover:bg-learning-mint focus-visible:outline-2 focus-visible:outline-primary">Sign out</button>
+        <AccountDisclosure
+          name={userName ?? auth.user?.email}
+          description={userRole ?? (auth.isAdmin() ? "Quản trị viên" : "Quản lý nội dung")}
+        >
+          {(close) => (
+            <>
+              <Link to={ROUTES.HOME} onClick={close} className={accountActionClass}>
+                <BookOpenText className="size-4" aria-hidden="true" />
+                Về khu học tập
+              </Link>
+              <Link to={ROUTES.PROFILE} onClick={close} className={accountActionClass}>
+                <UserRound className="size-4" aria-hidden="true" />
+                Hồ sơ cá nhân
+              </Link>
+              <button type="button" onClick={() => { close(); void handleSignOut(); }} className={accountActionClass}>
+                <LogOut className="size-4" aria-hidden="true" />
+                Đăng xuất
+              </button>
+            </>
+          )}
+        </AccountDisclosure>
       </div>
       </div>
       <label className="flex items-center gap-3 border-t border-outline-variant py-2 text-sm lg:hidden">

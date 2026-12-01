@@ -5,13 +5,14 @@ See the [required authorization rules](../../architecture/security-authorization
 ## Routes and behavior
 
 - `/profile` stays public. Guests retain the existing registration/sign-in card. Signed-in users see a responsive Profile dashboard with server-derived email and role and an optional editable display name. Only learner (`USER`) accounts see CEFR and current Subscription benefits; Admin and Content Manager see account information without learner cards, and the page does not request Subscription data for them. Profile links remain available in learning/management top bars.
-- Auth/session operations retain same-origin cookie requests and ask AuthProvider to recheck the session after login/register/logout. Signed-in profile reads and name updates use `/api/v1/profile/me`; current plan/benefits use `/api/v1/subscription/me` through the Subscription contract. The page never reads or stores JWTs. Display name is optional (`null` clears it); email and role are read-only. Session check, explicit refresh and page reload remain in a collapsed technical section. The guest experience is unchanged.
+- Auth/session operations retain same-origin cookie requests and ask AuthProvider to recheck the session after login/register/logout. Signed-in profile reads and name updates use `/api/v1/profile/me`; current plan/benefits use `/api/v1/subscription/me` through the Subscription contract. The page never reads or stores JWTs. Display name is optional (`null` clears it); email and role are read-only. Session check, explicit refresh and page reload remain in a collapsed technical section. Verified learners have a Cài đặt cá nhân card with Companion-owned automatic memory and device-local motion preferences via the Companion public contract. Saved-memory management remains only in Engo chat. Sign-out is the final right-aligned action on the dashboard. The guest experience is unchanged.
 - Registration asks for a password of at least 8 characters and at most 72 UTF-8 bytes, matching the backend password constraints. Session bootstrap failures and unconfirmed logout offer retry actions.
 
 - `/login` and `/register` are public routes owned by `src/features/auth/`.
 - `/` has one app-composition owner. It uses the shared session state to show the guest landing page, a neutral pending state, public landing information with retry on session errors, or the signed-in learner homepage inside `LearningLayout`.
 - `/login` and `/register` show their forms only to guests. While AuthProvider restores the session, a gate shows a loading state or a retry action. With a confirmed identity, the gate replaces the history entry and redirects based on the server role.
-- `ADMIN` and `CONTENT_MANAGER` land in `ManagementLayout` at `/admin/topics`. A valid captured URL within Topic management retains its path, query, and fragment. `USER` returns to a validated local destination or `/`. The `/profile` diagnostic page keeps its own in-page flow.
+- `ADMIN` and `CONTENT_MANAGER` land on the management dashboard at `/admin`. When signing in from a registered management route their role can access, they return to the original path, query, and fragment. `USER` returns to a validated local destination or `/`. The `/profile` diagnostic page keeps its own in-page flow.
+- Managers and admins can open **Trang quản trị** from the learning and public account menus. The management account menu offers **Về khu học tập**, profile and sign-out. Switching areas keeps the current session.
 - Admin topic and subscription management routes wait for session bootstrap and redirect guests to login. Topic learning routes remain public.
 - Learning and management top bars expose sign out. Local identity is cleared even when server revocation cannot be confirmed; the provider retains an error describing that outcome.
 
@@ -22,6 +23,17 @@ See the [required authorization rules](../../architecture/security-authorization
 The shared auth provider now uses only server-cookie identity. The profile test page keeps local identity state and asks the shared provider to reload after auth changes so login/register route gates respond to the current cookie identity.
 
 The shared `HttpService` keeps cookie authentication and its single refresh/retry on eligible 401 responses. Its regular request headers include `ngrok-skip-browser-warning: 1` for the ngrok proxy; operation-specific headers can override defaults. The automatic refresh request retains its existing configuration.
+
+Multipart callers may pass `FormData` through the same POST/PATCH methods. The
+client sends that body directly and leaves Content-Type/boundary generation to
+the browser, including after the existing refresh/retry. Ordinary bodies retain
+JSON serialization. Passage client checks cover both paths.
+HTTP errors also retain the original ProblemDetail body as optional `problem: unknown`.
+Feature clients validate their own extensions before rendering them; the shared client
+does not depend on Passage or other feature types. Publication uses this to display
+updated readiness from a 422 without changing the existing refresh/retry policy.
+The optional validated `violations` array from dev is retained alongside `problem`,
+including each entry's path, code and message for authoring clients.
 
 ## Profile verification checklist
 
