@@ -1,32 +1,23 @@
-# Speaking with AI — triển khai FE
+# Speaking V2 — frontend module
 
-**Nhánh:** `feat/speaking-ai-baseline`. **Trạng thái:** đã đối chiếu mã, build và lint; chưa thử trực tiếp mic, trình duyệt và provider trong lần dọn này.
+Speaking owns learner session routes, REST/realtime transport, audio framing, playback, history, and assessment presentation. Topic owns the entry points and the Speaking profile editor. Topic consumes Speaking through `@features/speaking/contract`.
 
-| Tài liệu | Nội dung |
+## Documentation
+
+| Document | Contents |
 | --- | --- |
-| [Luồng người dùng](user-flows.md) | Route, thao tác và phần chưa triển khai theo SPK-UC-001–010 |
-| [Hợp đồng REST/WebSocket](api-contract.md) | Request, response, lỗi, audio PCM và quy tắc đồng bộ snapshot |
-| [Thành tích và tổng kết](achievement-session-result.md) | Mốc tiến độ, hiệu ứng trên lượt đã xác nhận và màn hình tổng kết |
-| [Ánh xạ nghiệp vụ BE](../../../../speaking-ai-baseline-backend/docs/features/speaking-with-ai/README.md) · [Technical BE](../../../../speaking-ai-baseline-backend/docs/technical/speaking-ai/README.md) | Nguồn nghiệp vụ, mã BE, cấu hình triển khai, cách rollback và giới hạn |
+| [Module map](module-map.md) | Public boundary and source locations. |
+| [Runtime flows](runtime-flows.md) | Entry, microphone, reconnect, result and history behavior. |
+| [User flows](user-flows.md) | Learner screens and state handling. |
+| [FE–BE API contract](api-contract.md) | REST and WebSocket operations. |
+| [Session results](achievement-session-result.md) | Four criteria, partial results, audio replay and empty states. |
 
-Nguồn nghiệp vụ là [đặc tả Speaking with AI](../../../../../docs/engolearn-business-doc/docs/usecase_spec/speaking-with-AI/00-module.md). Các trang trong thư mục này mô tả hành vi đã có trong FE và ghi riêng các điểm còn lệch so với đặc tả.
+The accepted cross-component contract is [Speaking V2 contract](../../../../docs/system-design/speaking-v2-contract.md), with the [shared protocol fixture](../../../../docs/system-design/speaking-v2-protocol.fixture.json). Business behavior is defined in the pinned Speaking V2 specification under `docs/engolearn-business-doc`.
 
-## Cấu hình hiển thị
+## Local setup and checks
 
-- `npm run dev`: Speaking luôn được bật ở FE. Với build ngoài DEV, đặt `VITE_SPEAKING_ENABLED=true` lúc build để hiển thị luồng Speaking. `VITE_SPEAKING_DEMO_ENABLED` vẫn được đọc nếu khóa mới chưa đặt. Khi có cả hai, khóa mới thắng; giá trị phải đúng chuỗi `"true"`.
-- FE dùng cookie đăng nhập. Cờ FE chỉ điều khiển hiển thị; quyền truy cập và tính khả dụng của REST/WebSocket do BE thực thi. BE hiện vẫn chặn Speaking với profile `prod`. Tắt manager ở BE để chạy evaluator legacy không yêu cầu đổi cấu hình FE.
-- Vite phục vụ port 3000, proxy cả `/api` và `/ws` tới `http://localhost:8080`. Dùng `VITE_API_PROXY_TARGET` nếu BE chạy ở địa chỉ khác. Khi triển khai ngoài Vite, cấu hình reverse proxy hỗ trợ cả HTTP và WebSocket cho các path này.
+Run the frontend with `npm run dev`; Vite proxies `/api` and `/ws` to the configured backend. For cloud deployments without WebSocket proxy support, set the public build-time VITE_WS_BASE_URL to the Backend WebSocket origin (wss://...). Leave it unset locally to keep the Vite proxy. REST and one-time socket ticket issuance still use the same-origin /api proxy. The backend must allow the exact frontend Origin. Changing this public setting requires rebuilding the frontend. Speaking routes require an authenticated learner session. The explicit create/replacement action first requests microphone permission and releases its probe tracks. History and result screens do not access the microphone.
 
-## Chạy thử bằng dữ liệu thật của môi trường local
+Run `npm run test:speaking` for fixture parity, API boundary and profile validation tests. `npm run build`, `npm run lint`, and `npm run test:auth` cover compilation, frontend conventions and protected-route behavior. These checks do not make live provider or microphone claims.
 
-1. Khởi động MongoDB và BE với profile `dev` theo [hướng dẫn BE](../../../../speaking-ai-baseline-backend/docs/technical/speaking-ai/module-contract.md#local-startup-and-seed-data). Cấu hình AssemblyAI, Gemini, Cartesia và Cloudinary để thử âm thanh.
-2. Chạy `npm run dev` ở worktree FE và đăng nhập bằng tài khoản có quyền mở item. Hoàn thành một item đã có cấu hình Speaking rồi bấm **Luyện nói với AI** từ kết quả, hoặc mở `/dev/speaking-session?itemId=690000000000000000000002` để dùng fixture sân bay của BE.
-3. Với bộ dữ liệu café đã nạp cấu hình, `/dev/speaking-session` mặc định chọn `691b00000000000000000003` (AI mở lời); `?itemId=691b00000000000000000004` thử nhánh người học mở lời. Luồng này vẫn kiểm tra level và item trước đó.
-4. Bấm **Bắt đầu phiên mới**, cho phép mic, thử một lượt nói, chủ động kết thúc rồi mở lại lịch sử và thử phát audio. Kiểm tra thêm mở hai tab, rớt mạng, từ chối mic và trường hợp chỉ có text khi TTS lỗi.
-
-Hai route `/dev/speaking-session` và `/dev/speaking` chỉ đăng ký trong Vite DEV. Route thứ nhất dùng cùng `SpeakingView` với luồng chính. Route thứ hai là màn hình đối chiếu multipart/MediaRecorder cho server demo cũ; BE hiện tại không có các endpoint multipart đó.
-
-## Kiểm chứng
-
-- `npm run build` thành công với cảnh báo kích thước bundle có sẵn; `npm run lint` không có lỗi, 72 cảnh báo như baseline.
-- Bộ kiểm tra logic thành tích chạy 4 test, đều đạt. Mic, autoplay, mất mạng, phát lại bằng Cloudinary, trình duyệt mục tiêu và các chỉ tiêu độ trễ vẫn cần kiểm tra trực tiếp.
+Homepage read capability: the module exports its new `loadSpeakingHomeSummary` client and summary types through its public contract. Existing APIs and feature flows are unchanged. See [homepage integration](../topic/learner/15-homepage.md).

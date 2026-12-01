@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/core/components/shadcn/button";
 
 interface TopicUpsertFooterBarProps {
@@ -9,6 +10,9 @@ interface TopicUpsertFooterBarProps {
   onContinue?: () => void;
   continueLabel?: string;
   disabled?: boolean;
+  saveDisabled?: boolean;
+  continueDisabled?: boolean;
+  trailingAction?: ReactNode;
 }
 
 /**
@@ -24,6 +28,9 @@ export default function TopicUpsertFooterBar({
   onContinue,
   continueLabel = "Tiếp tục",
   disabled = false,
+  saveDisabled = false,
+  continueDisabled = false,
+  trailingAction,
 }: TopicUpsertFooterBarProps) {
   return (
     <div className="sticky bottom-4 flex flex-col-reverse gap-3 rounded-xl bg-surface-container-lowest p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -38,11 +45,12 @@ export default function TopicUpsertFooterBar({
         {backLabel}
       </Button>
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+        {trailingAction}
         {onSaveDraft ? (
           <Button
             type="button"
             onClick={onSaveDraft}
-            disabled={disabled}
+            disabled={disabled || saveDisabled}
             className="w-full rounded-xl bg-surface-container-high text-on-surface hover:bg-surface-variant sm:w-auto"
           >
             {saveLabel}
@@ -51,7 +59,7 @@ export default function TopicUpsertFooterBar({
         <Button
           type="button"
           onClick={onContinue}
-          disabled={disabled}
+          disabled={disabled || continueDisabled}
           className="w-full rounded-xl bg-primary text-on-primary hover:bg-primary-container sm:w-auto"
         >
           {continueLabel}

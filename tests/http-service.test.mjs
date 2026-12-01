@@ -44,6 +44,20 @@ test("auth endpoint 401 and forbidden response never trigger refresh", async () 
   assert.equal(calls.length, 2);
 });
 
+test("ProblemDetail preserves only verified retry and active session extensions", async () => {
+  const service = new HttpService("http://localhost", async () => Response.json({
+    code: "ACTIVE_SESSION_EXISTS", detail: "Existing session", retryable: true, activeSessionId: "session-1",
+  }, { status: 409 }));
+  await assert.rejects(service.get("/api/v1/items"), error => {
+    assert.equal(error.code, "ACTIVE_SESSION_EXISTS");
+    assert.equal(error.retryable, true);
+    assert.equal(error.activeSessionId, "session-1");
+    return true;
+  });
+  const malformed = new HttpService("http://localhost", async () => Response.json({ code: "BAD", retryable: "true", activeSessionId: { value: "nope" } }, { status: 409 }));
+  await assert.rejects(malformed.get("/api/v1/items"), error => error.retryable === undefined && error.activeSessionId === undefined);
+});
+
 test("GET appends params and forwards the abort signal", async () => {
   const controller = new AbortController();
   const service = new HttpService("http://localhost", async (url, init) => {
@@ -52,4 +66,22 @@ test("GET appends params and forwards the abort signal", async () => {
     return Response.json({ data: [] });
   });
   await service.get("/api/v1/items", { params: { status: "ACTIVE" }, signal: controller.signal });
+});
+
+test("multipart upload preserves browser-generated boundaries during session refresh", async () => {
+  const calls = [];
+  const form = new FormData();
+  form.append("file", new Blob(["WAV"]), "audio.wav");
+  const service = new HttpService("http://localhost", async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/auth/refresh")) return new Response(null, { status: 200 });
+    assert.equal(init.headers.has("Content-Type"), false);
+    assert.equal(init.body, form);
+    const request = new Request(url, init);
+    assert.match(request.headers.get("Content-Type"), /^multipart\/form-data; boundary=/);
+    assert.equal(await (await request.formData()).get("file").text(), "WAV");
+    return calls.length === 1 ? new Response(null, { status: 401 }) : Response.json({ data: 1 });
+  });
+  assert.deepEqual(await service.post("/api/v1/assessment/admin/media", form), { data: 1 });
+  assert.equal(calls.length, 3);
 });

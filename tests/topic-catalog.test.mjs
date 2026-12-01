@@ -8,14 +8,18 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === "@shared/constants") return { url: new URL("../src/shared/constants/app.constants.ts", import.meta.url).href, shortCircuit: true };
   return next(specifier, context);
 } });
-const { readTopicFilters, mergeTopicPages, safeTopicOrigin, topicDetailPath, topicAttemptPath, topicItemSpeakingPath, primaryTopicItem, topicErrorMessage } = await import("../src/features/topic/utils/topic-catalog.ts");
+const { TOPIC_FILTER_LEVELS, readTopicFilters, mergeTopicPages, safeTopicOrigin, topicDetailPath, topicAttemptPath, topicItemSpeakingPath, primaryTopicItem, topicErrorMessage } = await import("../src/features/topic/utils/topic-catalog.ts");
 const signal = new AbortController().signal;
 const apiWith = data => createTopicCatalogService(createTopicApi({ fetchImpl: async () => Response.json({ data, timestamp: "2026-10-27T10:00:00Z" }) }));
 const page = (ids, next = null) => ({ items: ids.map(topicId => ({ topicId })), total: 10, hasMore: next !== null, nextCursor: next });
-test("URL filters support current level, C2, trimming and invalid-value normalization", () => {
+test("URL filters support current level, unsupported levels, trimming and invalid-sort normalization", () => {
   assert.deepEqual(readTopicFilters(new URLSearchParams("level=mine&sort=duration&q=%20cafe%20"), "B2"), { keyword: "cafe", level: "B2", selectedLevel: "mine", sort: "duration" });
   assert.equal(readTopicFilters(new URLSearchParams("level=mine"), null).selectedLevel, "all");
-  assert.equal(readTopicFilters(new URLSearchParams("level=C2"), "A1").level, "C2");
+  assert.deepEqual(TOPIC_FILTER_LEVELS, ["A1", "A2", "B1", "B2"]);
+  for (const level of ["C1", "C2", "A4", "unknown"]) {
+    assert.equal(readTopicFilters(new URLSearchParams("level=" + level), "A1").level, level);
+    assert.equal(readTopicFilters(new URLSearchParams("level=" + level), "A1").selectedLevel, level);
+  }
   assert.equal(readTopicFilters(new URLSearchParams("level=bad&sort=bad"), "A1").sort, "recommended");
 });
 test("pagination appends, deduplicates, replaces metadata and resets on first page", () => {
