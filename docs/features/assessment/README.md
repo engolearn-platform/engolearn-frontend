@@ -176,6 +176,12 @@ Thay đổi tên hoặc trạng thái dùng revision hiện hành của định 
 kê các mã PFC đã có mapping đang hoạt động. Kết quả, xem lại và đề xuất Lộ trình học
 hiển thị tên tiếng Việt tương ứng từ catalog, giữ mã và tên chuẩn dùng trong nghiệp vụ.
 
+Recommendation dùng chung quy tắc nhãn cho danh sách đề xuất và dialog xác nhận:
+ưu tiên `microSkills[].displayName` sau khi bỏ khoảng trắng đầu/cuối; nếu thiếu hoặc
+rỗng, tra `microSkillCatalog[].displayNameVi` theo `canonicalName`; nếu không có
+nhãn hợp lệ thì hiển thị canonical. Dialog dùng catalog của bản recommendation
+đã xác nhận. Request tạo lộ trình vẫn gửi `microSkills[].name` canonical.
+
 Trong danh sách Studio, tải mẫu Excel, chọn workbook và 12 WAV của đề, rồi
 chọn Kiểm tra và xem thử. Nếu AmThuWav có tên tệp, chọn thêm tệp đó trong bộ WAV của lần nhập. Khi cấu hình đề demo đã phát hành, workbook lấy đúng nội dung phiên bản hiện hành.
 Khi xác nhận tạo nháp, Studio lưu từng WAV qua Media và mở đúng bản nháp đã tạo.
