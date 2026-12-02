@@ -1,5 +1,9 @@
 # Speaking V2 runtime flows
 
+## Topic and Item entry
+
+`SpeakingEntry` renders the optional availability preview (title, scope context, level, description, roles, and non-empty suggested topics) and the server-provided maximum session duration. If preview data is absent, it shows a neutral unavailable/loading state and does not invent scenario content. Availability and `GET /sessions` exact-scope page 0 (size 3) load independently, each with its own retry and abort controller. Reads never request the microphone or mutate a session. An availability denial disables new admission while an explicitly owned active session remains resumable. A cross-scope active session is labeled as such. Starting or replacing performs a microphone permission probe and immediately stops every probe track; resuming does not probe. Replacing requires explicit confirmation. Recent results use the current entry path as router `returnTo` state.
+
 ## Entry from Topic
 
 Topic detail exposes one topic-level Speaking entry and a separate entry on each item card. Topic routes mount `TopicSpeakingEntry` or `ItemSpeakingEntry` from Speaking's public contract. Entry reads availability for the exact scope. The learner explicitly starts or resumes a session; before create or replacement, the browser checks microphone permission and immediately releases the probe tracks. Topic Learning progress is not mutated.

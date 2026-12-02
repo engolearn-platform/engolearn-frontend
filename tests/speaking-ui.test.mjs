@@ -159,12 +159,13 @@ test("parent history with zero sessions uses a neutral header when title metadat
 
 test("denied new admission keeps resume and links exact history back to the same Topic Item workspace", async t => {
   const calls = [];
-  const availability = { scope: session.scope, available: false, reason: "LEVEL_TOO_HIGH", activeSession: {
+  const availability = { scope: session.scope, available: false, reason: "LEVEL_TOO_HIGH", preview: null, limits: session.limits, activeSession: {
     sessionId: session.sessionId, scope: session.scope, status: "ACTIVE", controllerEpoch: 1,
   } };
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const parsed = new URL(url); calls.push({ path: parsed.pathname, method: options.method });
     if (parsed.pathname.endsWith("/availability")) return Response.json({ data: availability });
+    if (parsed.pathname.endsWith("/sessions") && options.method === "GET") return Response.json({ data: { items: [], page: 0, size: 3, hasNext: false } });
     if (parsed.pathname.endsWith(`/sessions/${session.sessionId}/resume`)) return Response.json({ data: session });
     if (parsed.pathname.endsWith(`/sessions/${session.sessionId}`)) return Response.json({ data: session });
     throw new Error(`Unexpected request ${parsed.pathname}`);
@@ -181,12 +182,12 @@ test("denied new admission keeps resume and links exact history back to the same
   await act(async () => { root.render(h(RouterProvider, { router: appRouter })); await wait(60); });
   assert.match(container.textContent, /trình độ cao hơn/i);
   assert.doesNotMatch(container.textContent, /LEVEL_TOO_HIGH/);
-  assert.match(container.textContent, /Bạn có một phiên đang mở/);
-  assert.ok([...container.querySelectorAll("button")].some(button => button.textContent.includes("Tiếp tục luyện")));
+  assert.match(container.textContent, /Bạn có phiên đang mở/);
+  assert.ok([...container.querySelectorAll("button")].some(button => button.textContent.includes("Tiếp tục phiên")));
   assert.ok(![...container.querySelectorAll("button")].some(button => button.textContent.includes("Thay bằng phiên mới")));
-  const exactHistory = [...container.querySelectorAll("a")].find(link => link.textContent === "Lịch sử phiên của mục học này");
+  const exactHistory = [...container.querySelectorAll("a")].find(link => link.getAttribute("href")?.startsWith("/speaking/history?scopeType=TOPIC_ITEM"));
   assert.equal(exactHistory?.getAttribute("href"), "/speaking/history?scopeType=TOPIC_ITEM&topicId=t&topicItemId=i&from=%2Ftopics%2Ft%2Fitems%2Fi%2Fspeaking");
-  const resume = [...container.querySelectorAll("button")].find(button => button.textContent.includes("Tiếp tục luyện"));
+  const resume = [...container.querySelectorAll("button")].find(button => button.textContent.includes("Tiếp tục phiên"));
   await act(async () => { resume.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(40); });
   assert.ok(calls.some(call => call.path.endsWith("/resume") && call.method === "POST"));
   assert.match(container.textContent, /Workspace opened/);
@@ -199,7 +200,8 @@ test("a create-time access denial is localized when availability changed after i
   t.after(() => { if (previousNavigator) Object.defineProperty(globalThis, "navigator", previousNavigator); else delete globalThis.navigator; });
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const path = new URL(url).pathname;
-    if (path.endsWith("/availability")) return Response.json({ data: { scope: session.scope, available: true, reason: null, activeSession: null } });
+    if (path.endsWith("/availability")) return Response.json({ data: { scope: session.scope, available: true, reason: null, activeSession: null, preview: null, limits: session.limits } });
+    if (path.endsWith("/sessions") && options.method === "GET") return Response.json({ data: { items: [], page: 0, size: 3, hasNext: false } });
     if (path.endsWith("/sessions") && options.method === "POST") return Response.json({ code: "LEVEL_TOO_HIGH", detail: "Learner level is below the Topic level" }, { status: 403 });
     throw new Error(`Unexpected request ${path}`);
   });
@@ -214,6 +216,149 @@ test("a create-time access denial is localized when availability changed after i
   await act(async () => { start.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(35); });
   assert.match(container.textContent, /Chủ đề này yêu cầu trình độ cao hơn cấp độ hiện tại/i);
   assert.doesNotMatch(container.textContent, /LEVEL_TOO_HIGH|Learner level/);
+});
+
+test("Topic and Item entries render scoped previews, recent results, and exact requests", async t => {
+  const requests = [];
+  const previewFor = item => ({
+    title: item ? "Ordering a drink" : "At the café", topicTitle: "Everyday English", topicItemTitle: item ? "Ordering a drink" : null,
+    level: "A2", description: item ? "Order a drink from the barista." : "Practice a conversation at a café.",
+    aiRole: "Barista", learnerRole: "Customer", suggestedTopics: item ? ["Tea", "Coffee"] : ["Food", "Drinks"],
+  });
+  const exactHistory = { ...session, status: "ENDED", assessmentStatus: "PARTIAL", committedTurnCount: 4, speechDurationMs: 42000 };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const request = new URL(url); requests.push({ path: request.pathname, method: options.method, query: request.searchParams });
+    if (request.pathname.endsWith("/availability")) {
+      const isItem = request.searchParams.get("scopeType") === "TOPIC_ITEM";
+      return Response.json({ data: {
+        scope: isItem ? session.scope : { type: "TOPIC", topicId: "t", topicItemId: null }, available: true, reason: null,
+        activeSession: null, preview: previewFor(isItem), limits: session.limits,
+      } });
+    }
+    if (request.pathname.endsWith("/sessions") && options.method === "GET") {
+      return Response.json({ data: { items: [exactHistory], page: 0, size: 3, hasNext: false } });
+    }
+    throw new Error(`Unexpected request ${request.pathname} ${options.method}`);
+  });
+  const { createMemoryRouter, RouterProvider } = router;
+  const appRouter = createMemoryRouter([
+    { path: "/topics/:topicId/speaking", Component: speakingEntry.TopicSpeakingEntry },
+    { path: "/topics/:topicId/items/:itemId/speaking", Component: speakingEntry.ItemSpeakingEntry },
+    { path: "/speaking/sessions/:sessionId/result", Component: () => h("p", null, "Result") },
+  ], { initialEntries: ["/topics/t/speaking"] });
+  const container = document.body.appendChild(document.createElement("div")); const root = createRoot(container);
+  t.after(async () => { await act(async () => root.unmount()); appRouter.dispose(); container.remove(); });
+  await act(async () => { root.render(h(RouterProvider, { router: appRouter })); await wait(70); });
+  assert.match(container.textContent, /At the café/);
+  assert.match(container.textContent, /A2/);
+  assert.match(container.textContent, /Barista/);
+  assert.match(container.textContent, /Customer/);
+  assert.match(container.textContent, /Food/);
+  assert.match(container.textContent, /20 phút/);
+  assert.match(container.textContent, /42 giây nói/);
+  assert.match(container.textContent, /Đánh giá một phần/);
+  assert.equal(requests.find(request => request.path.endsWith("/sessions"))?.query.get("scopeType"), "TOPIC");
+  assert.equal(requests.find(request => request.path.endsWith("/sessions"))?.query.get("size"), "3");
+  const resultLink = [...container.querySelectorAll("a")].find(link => link.textContent.includes("Xem phiên"));
+  await act(async () => { resultLink.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, button: 0, cancelable: true })); await wait(40); });
+  assert.equal(appRouter.state.location.state.returnTo, "/topics/t/speaking");
+
+  await act(async () => { await appRouter.navigate("/topics/t/items/i/speaking"); await wait(70); });
+  assert.match(container.textContent, /Ordering a drink/);
+  assert.match(container.textContent, /Tea/);
+  assert.equal(requests.find(request => request.path.endsWith("/sessions") && request.query.get("scopeType") === "TOPIC_ITEM")?.query.get("topicItemId"), "i");
+  assert.ok(requests.some(request => request.path.endsWith("/availability") && request.query.get("topicId") === "t" && request.query.get("scopeType") === "TOPIC_ITEM" && request.query.get("topicItemId") === "i"));
+});
+
+test("quota denial disables start while exact history retries independently", async t => {
+  let availabilityReads = 0; let historyReads = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const request = new URL(url);
+    if (request.pathname.endsWith("/availability")) {
+      availabilityReads++;
+      return Response.json({ data: {
+        scope: session.scope, available: false, reason: "DAILY_QUOTA_REACHED", activeSession: null,
+        preview: null, limits: session.limits,
+      } });
+    }
+    if (request.pathname.endsWith("/sessions") && options.method === "GET") {
+      historyReads++;
+      if (historyReads === 1) return Response.json({ code: "TEMPORARY", detail: "History is temporarily unavailable" }, { status: 503 });
+      return Response.json({ data: { items: [], page: 0, size: 3, hasNext: false } });
+    }
+    throw new Error(`Unexpected request ${request.pathname} ${options.method}`);
+  });
+  const { createMemoryRouter, RouterProvider } = router;
+  const appRouter = createMemoryRouter([{ path: "/entry", Component: () => h(speakingEntry.SpeakingEntry, { scope: session.scope }) }], { initialEntries: ["/entry"] });
+  const container = document.body.appendChild(document.createElement("div")); const root = createRoot(container);
+  t.after(async () => { await act(async () => root.unmount()); appRouter.dispose(); container.remove(); });
+  await act(async () => { root.render(h(RouterProvider, { router: appRouter })); await wait(50); });
+  assert.match(container.textContent, /đã dùng hết thời lượng luyện nói hôm nay/i);
+  assert.doesNotMatch(container.textContent, /Bắt đầu luyện nói/);
+  assert.match(container.textContent, /Không tải được lịch sử phiên/);
+  const retry = container.querySelector("section[aria-labelledby='recent-title'] button");
+  assert.ok(retry);
+  await act(async () => { retry.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(40); });
+  assert.match(container.textContent, /Chưa có phiên luyện nào/);
+  assert.equal(availabilityReads, 1, "history retry leaves the independent availability read untouched");
+  assert.equal(historyReads, 2);
+});
+
+test("ACTIVE_SESSION_EXISTS reloads authority and replacement asks before preflight", async t => {
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let microphoneChecks = 0; let probeTracksStopped = 0; let confirmChoice = false;
+  Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
+  Object.defineProperty(dom.window.navigator, "mediaDevices", { configurable: true, value: {
+    getUserMedia: async () => { microphoneChecks++; return { getTracks: () => [{ stop() { probeTracksStopped++; } }] }; },
+  } });
+  const confirmDescriptor = Object.getOwnPropertyDescriptor(dom.window, "confirm");
+  Object.defineProperty(dom.window, "confirm", { configurable: true, value: () => confirmChoice });
+  t.after(() => {
+    if (previousNavigator) Object.defineProperty(globalThis, "navigator", previousNavigator); else delete globalThis.navigator;
+    if (confirmDescriptor) Object.defineProperty(dom.window, "confirm", confirmDescriptor); else delete dom.window.confirm;
+  });
+  let availabilityReads = 0; const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const request = new URL(url); requests.push({ path: request.pathname, method: options.method });
+    if (request.pathname.endsWith("/availability")) {
+      availabilityReads++;
+      return Response.json({ data: {
+        scope: session.scope, available: true, reason: null,
+        activeSession: availabilityReads === 1 ? null : { sessionId: session.sessionId, scope: session.scope, status: "ACTIVE", controllerEpoch: 1 },
+        preview: null, limits: session.limits,
+      } });
+    }
+    if (request.pathname.endsWith("/sessions") && options.method === "GET") return Response.json({ data: { items: [], page: 0, size: 3, hasNext: false } });
+    if (request.pathname.endsWith("/sessions") && options.method === "POST") return Response.json({ code: "ACTIVE_SESSION_EXISTS", detail: "Open session", activeSessionId: session.sessionId }, { status: 409 });
+    if (request.pathname.endsWith(`/sessions/${session.sessionId}`) && options.method === "GET") return Response.json({ data: session });
+    if (request.pathname.endsWith(`/sessions/${session.sessionId}/resume`)) return Response.json({ data: session });
+    if (request.pathname.endsWith("/sessions/replace")) return Response.json({ data: session });
+    throw new Error(`Unexpected request ${request.pathname} ${options.method}`);
+  });
+  const { createMemoryRouter, RouterProvider } = router;
+  const appRouter = createMemoryRouter([
+    { path: "/entry", Component: () => h(speakingEntry.SpeakingEntry, { scope: session.scope }) },
+    { path: "/speaking/sessions/:sessionId", Component: () => h("p", null, "Workspace opened") },
+  ], { initialEntries: ["/entry"] });
+  const container = document.body.appendChild(document.createElement("div")); const root = createRoot(container);
+  t.after(async () => { await act(async () => root.unmount()); appRouter.dispose(); container.remove(); });
+  await act(async () => { root.render(h(RouterProvider, { router: appRouter })); await wait(50); });
+  const start = [...container.querySelectorAll("button")].find(button => button.textContent.includes("Bắt đầu luyện nói"));
+  await act(async () => { start.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(80); });
+  assert.equal(availabilityReads, 2, "an active-session conflict rereads authoritative availability");
+  assert.match(container.textContent, /Bạn có phiên đang mở/);
+  assert.ok([...container.querySelectorAll("button")].some(button => button.textContent.includes("Thay bằng phiên mới")));
+  assert.equal(microphoneChecks, 1);
+  assert.equal(probeTracksStopped, 1);
+  const replaceButton = [...container.querySelectorAll("button")].find(button => button.textContent.includes("Thay bằng phiên mới"));
+  await act(async () => { replaceButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(30); });
+  assert.equal(requests.some(request => request.path.endsWith("/sessions/replace")), false, "cancel does not replace a session");
+  assert.equal(microphoneChecks, 1, "cancelled replacement does not probe the microphone");
+  confirmChoice = true;
+  await act(async () => { replaceButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); await wait(60); });
+  assert.ok(requests.some(request => request.path.endsWith("/sessions/replace")));
+  assert.equal(microphoneChecks, 2);
+  assert.equal(probeTracksStopped, 2);
 });
 
 test("mounted V2 hook waits for admission, caps PCM and releases the microphone", async t => {

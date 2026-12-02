@@ -8,7 +8,7 @@ The Speaking facade is `speakingV2Service` from `@features/speaking/contract`.
 
 | Operation | Path | Frontend behavior |
 | --- | --- | --- |
-| Availability | `GET /api/v1/speaking/availability` | Sends complete scope query parameters before entry. |
+| Availability | `GET /api/v1/speaking/availability` | Sends complete scope query parameters; retains the existing access fields and returns a nullable scenario `preview` plus configured `limits` (`maxTurns`, `maxSessionMs`, `maxTurnAudioMs`) for the entry. |
 | Create / replace | `POST /sessions`, `POST /sessions/replace` | Generates stable client request UUIDs; replacement requires explicit learner action. |
 | Read / resume / end | `GET /sessions/{id}`, `POST /sessions/{id}/resume`, `POST /sessions/{id}/end` | Uses server session IDs and controller epochs. |
 | Socket ticket | `POST /sessions/{id}/socket-ticket` | Fetches a one-time ticket, then connects to the session's `wsPath`. |
@@ -20,7 +20,7 @@ The Speaking facade is `speakingV2Service` from `@features/speaking/contract`.
 
 Problem details are normalized to `SpeakingV2ApiError`, retaining stable error code, boolean retryability and a non-empty active session ID when supplied. The entry can reload that active session after an `ACTIVE_SESSION_EXISTS` conflict. User-facing messages explain the recovery action; provider/audio failures leave text history usable.
 
-History GETs accept an `AbortSignal`; the page hook aborts superseded requests and ignores responses from a prior query or auth identity generation. Group, parent, and exact URL intents are validated independently. Malformed or mixed filters never widen to account-wide recent history. Result links carry a sanitized same-origin history URL so direct loads and reloads can return to the originating tab, group, parent page, or exact scope. Exact history returns to the validated same-scope Speaking entry or its canonical Topic/Item entry path.
+History GETs accept an `AbortSignal`; the page hook aborts superseded requests and ignores responses from a prior query or auth identity generation. Group, parent, and exact URL intents are validated independently. Malformed or mixed filters never widen to account-wide recent history. Result links carry a sanitized same-origin history URL so direct loads and reloads can return to the originating tab, group, parent page, or exact scope. Exact history returns to the validated same-scope Speaking entry or its canonical Topic/Item entry path. Topic/Item entry availability and its compact exact-scope `history(scope, 0, 3, signal)` request have independent loading, error, retry and abort handling; recent result links use router state to return directly to the current entry.
 
 The account page loads unscoped recent sessions independently from Topic group sections. The default `Đang học` tab shows recent rows first, in-progress Topics, then `Lịch sử khác` only when nonempty. `Hoàn thành` requests and renders completed Topic cards only. Tab badges use full distinct Topic totals, and account-wide deletion remains available from either tab when sessions exist. Session rows separate scope, pinned titles, creation time, exchange count, speech duration, lifecycle, and assessment. Confirmed deletions reload the visible history and totals, correcting empty pages.
 

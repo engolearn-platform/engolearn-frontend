@@ -2,14 +2,14 @@
 
 | Learner action | Frontend behavior |
 | --- | --- |
-| Open from a Topic or Item | Check availability for that exact scope; show an actionable reason when unavailable. |
-| Start a session | Request microphone permission, stop probe tracks, create a session and open its standalone workspace. |
+| Open from a Topic or Item | Independently load availability and the latest three sessions for that exact scope; show the returned scenario preview and an actionable denial reason. Both reads can be retried independently and are cancelled when the entry scope leaves. |
+| Start a session | Show the returned session duration limit, request microphone permission only after the learner starts or confirms replacement, stop probe tracks, create a session and open its standalone workspace. |
 | Speak | Use the sticky workspace control bar to send `START_TURN`, capture only after `TURN_ACCEPTED`, and stream PCM16. Finalize on silence, learner action, or when transmitted PCM reaches the session's per-turn audio limit. The turn being recorded renders once: its persisted in-progress row stays hidden until it has a transcript, and the interim bubble shows the spoken text. |
 | Review a reply | Read the two-sided conversation timeline. Expand hints on their AI reply and corrections on the original learner transcript. Replay persisted audio only when the matching availability flag is true; the replay controls stay visible but disabled while recording, while streamed reply audio is playing, or while the socket is disconnected. |
 | Reconnect | Stop capture, reconnect with a fresh ticket, sync REST state and deduplicate saved turns. |
 | Finish while recording | Let the learner choose to finalize the turn or discard it before ending. |
 | View a result | Poll pending assessment, show four aligned criteria cards with separate score scales, localize unavailable states, and preserve null/partial/unavailable results. Review only feedback groups with actual content and the saved conversation timeline. |
-| Review history | Browse account-wide recent sessions and Topic groups, or open an exact Topic/Item history. Open read-only results, replay authorized audio, or soft-delete records. |
+| Review history | Browse account-wide recent sessions and Topic groups, or open an exact Topic/Item history. The entry shows three compact exact-scope results with lifecycle, assessment, date, turn count and speech duration; result links return to that entry. |
 
 ## Access and history extension
 

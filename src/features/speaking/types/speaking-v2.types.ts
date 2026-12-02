@@ -52,7 +52,13 @@ export interface SpeakingAssessment {
   feedback: { strengthsVi: string[]; improvementsVi: string[]; recommendationsVi: string[]; wordsToPractice: { word: string; accuracyScore: number; errorType: string }[] };
   finalizedAt: string | null;
 }
-export interface SpeakingAvailability { scope: SpeakingScope; available: boolean; reason: string | null; activeSession: { sessionId: string; scope: SpeakingScope; status: SpeakingSessionStatus; controllerEpoch: number } | null }
+export interface SpeakingAvailabilityPreview { title: string; topicTitle: string; topicItemTitle: string | null; level: string; description: string; aiRole: string; learnerRole: string; suggestedTopics: string[] }
+export interface SpeakingAvailability {
+  scope: SpeakingScope; available: boolean; reason: string | null;
+  activeSession: { sessionId: string; scope: SpeakingScope; status: SpeakingSessionStatus; controllerEpoch: number } | null;
+  preview: SpeakingAvailabilityPreview | null;
+  limits: { maxTurns: number; maxSessionMs: number; maxTurnAudioMs: number };
+}
 export interface SpeakingProfile {
   enabled: boolean; level: string | null; description: string; aiRole: string; learnerRole: string; suggestedTopics: string[];
   selectedResourceIds: string[]; fallbackReply: string; fallbackHint: SpeakingHint | null;

@@ -4,7 +4,7 @@ Speaking provides a public capability contract for Topic. Session UI and standal
 
 | Task | Start here | Ownership |
 | --- | --- | --- |
-| Topic/Item learner entry | [SpeakingEntry.tsx](../../../src/features/speaking/views/SpeakingEntry.tsx) | Speaking public entry components; Topic mounts them from its existing workspaces. |
+| Topic/Item learner entry | [SpeakingEntry.tsx](../../../src/features/speaking/views/SpeakingEntry.tsx) | Speaking public entry components; renders the optional availability scenario preview, configured duration, independent availability/exact-scope recent history reads, and start/resume/confirmed-replace actions. Topic mounts them from its existing workspaces. |
 | REST request paths and errors | [speaking-v2.service.ts](../../../src/features/speaking/services/speaking-v2.service.ts) | Speaking; exact wire shapes follow the accepted shared contract. |
 | Realtime, mic, VAD, reconnect and PCM | [useSpeakingV2Stream.ts](../../../src/features/speaking/hooks/useSpeakingV2Stream.ts) | Speaking; capture starts only after `TURN_ACCEPTED`. |
 | Binary framing | [speaking-audio-frame.ts](../../../src/features/speaking/utils/speaking-audio-frame.ts) | Speaking; 28-byte SPK2 header and little-endian PCM16 payload validation. |

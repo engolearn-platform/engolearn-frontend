@@ -4,6 +4,7 @@ export { speakingV2Service, SpeakingV2ApiError } from "@features/speaking/servic
 export type {
   SpeakingAssessment,
   SpeakingAvailability,
+  SpeakingAvailabilityPreview,
   SpeakingContext,
   SpeakingCorrection,
   SpeakingHint,
