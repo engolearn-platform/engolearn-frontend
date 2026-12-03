@@ -33,15 +33,15 @@ export const speakingV2Service = {
   get: (sessionId: string, signal?: AbortSignal) => request<SpeakingSession>(`/sessions/${enc(sessionId)}`, "GET", undefined, undefined, signal),
   resume: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">, clientRequestId = crypto.randomUUID()) =>
     request<SpeakingSession>(`/sessions/${enc(session.sessionId)}/resume`, "POST", { clientRequestId, controllerEpoch: session.controllerEpoch }),
-  ticket: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">) =>
-    request<{ ticket: string; expiresInSeconds: number }>(`/sessions/${enc(session.sessionId)}/socket-ticket`, "POST", { controllerEpoch: session.controllerEpoch }),
+  ticket: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">, signal?: AbortSignal) =>
+    request<{ ticket: string; expiresInSeconds: number }>(`/sessions/${enc(session.sessionId)}/socket-ticket`, "POST", { controllerEpoch: session.controllerEpoch }, undefined, signal),
   end: (session: Pick<SpeakingSession, "sessionId" | "controllerEpoch">) =>
     request<SpeakingSession>(`/sessions/${enc(session.sessionId)}/end`, "POST", { controllerEpoch: session.controllerEpoch }),
-  turns: (sessionId: string, page = 0, size = 20) => request<SpeakingPage<SpeakingTurn>>(`/sessions/${enc(sessionId)}/turns`, "GET", undefined, { page: String(page), size: String(size) }),
-  async allTurns(sessionId: string) {
+  turns: (sessionId: string, page = 0, size = 20, signal?: AbortSignal) => request<SpeakingPage<SpeakingTurn>>(`/sessions/${enc(sessionId)}/turns`, "GET", undefined, { page: String(page), size: String(size) }, signal),
+  async allTurns(sessionId: string, signal?: AbortSignal) {
     const turns = new Map<string, SpeakingTurn>();
     for (let page = 0; ; page++) {
-      const result = await speakingV2Service.turns(sessionId, page, 100);
+      const result = await speakingV2Service.turns(sessionId, page, 100, signal);
       result.items.forEach(turn => turns.set(turn.turnId, turn));
       if (!result.hasNext || result.items.length === 0) break;
     }

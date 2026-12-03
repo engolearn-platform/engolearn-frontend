@@ -11,6 +11,8 @@ const mode = process.argv[2] ?? "after";
 const chromePath = process.env.SPEAKING_CHROME_EXECUTABLE ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const appPort = Number(process.env.SPEAKING_EVIDENCE_PORT ?? 3013);
 const sessionPath = "/speaking/sessions/";
+const socketPath = "/ws/speaking/fixture";
+process.env.VITE_WS_BASE_URL = "";
 const topicId = "cafe";
 let longTurnCount = 14;
 const longTurn = i => ({
@@ -47,17 +49,20 @@ wav.writeUInt16LE(16, 34);
 wav.write("data", 36);
 wav.writeUInt32LE(wav.length - 44, 40);
 
+const pendingOpening = new Set(["initialization-desktop", "initialization-mobile"]);
+const holdSessionState = new Set([...pendingOpening, "initialization-retry"]);
+
 function session(id) {
-  const status = ["ready", "partial", "unavailable", "pending"].includes(id) ? "ENDED" : "ACTIVE";
+  const status = pendingOpening.has(id) ? "INITIALIZING" : ["ready", "partial", "unavailable", "pending"].includes(id) ? "ENDED" : "ACTIVE";
   const turns = turnsFor(id);
   return {
     sessionId: id, scope: { type: "TOPIC", topicId, topicItemId: null },
     context: { title: "Ordering at a Café", topicTitle: "Ordering at a Café", topicItemTitle: null, level: "A2",
       description: "You are ordering a drink at a neighborhood café.", learnerRole: "Customer", aiRole: "Barista" },
     status, assessmentStatus: status === "ACTIVE" ? "PENDING" : id.toUpperCase(), controllerEpoch: 1,
-    wsPath: "/fixture-speaking/socket", endReason: null, createdAt: "2026-11-24T12:00:00Z",
+    wsPath: socketPath, endReason: null, createdAt: "2026-11-24T12:00:00Z",
     startedAt: "2026-11-24T12:00:00Z", endedAt: status === "ENDED" ? "2026-11-24T12:01:00Z" : null,
-    opening: intro, finalizedTurnCount: turns.length, committedTurnCount: turns.length, speechDurationMs: turns.length * 5100,
+    opening: status === "INITIALIZING" ? null : intro, finalizedTurnCount: turns.length, committedTurnCount: turns.length, speechDurationMs: turns.length * 5100,
     limits: { maxTurns: 30, maxSessionMs: 1200000, maxTurnAudioMs: 120000 }, activeTurn: null,
   };
 }
@@ -91,7 +96,8 @@ const requests = [];
 const ws = new WebSocketServer({ noServer: true });
 const sockets = new Map();
 const server = await createServer({
-  server: { host: "127.0.0.1", port: appPort, strictPort: true, hmr: false },
+  cacheDir: join(profile, "vite-cache"),
+  server: { host: "127.0.0.1", port: appPort, strictPort: true, hmr: false, proxy: { "/ws": { ws: false } } },
   plugins: [{
     name: "speaking-ui-fixtures",
     enforce: "pre",
@@ -137,7 +143,7 @@ const server = await createServer({
       });
       vite.httpServer.on("upgrade", (req, socket, head) => {
         const url = new URL(req.url, "http://localhost");
-        if (url.pathname !== "/fixture-speaking/socket") return;
+        if (url.pathname !== socketPath) return;
         const id = url.searchParams.get("ticket");
         ws.handleUpgrade(req, socket, head, client => {
           requests.push(`WS ${id}`);
@@ -149,6 +155,7 @@ const server = await createServer({
             const send = (eventType, eventPayload) => client.send(JSON.stringify({
               type: eventType, payload: eventPayload, requestId, turnId, sessionId: id, sequence: 2,
             }));
+            if (type === "SYNC_SESSION" && !holdSessionState.has(id)) send("SESSION_STATE", session(id));
             if (type === "START_TURN") send("TURN_ACCEPTED", { clientTurnId: payload.clientTurnId });
             if (type === "END_TURN") send("TURN_PROCESSING", {});
             if (type === "CANCEL_TURN") send("TURN_SKIPPED", { code: "TURN_CANCELLED" });
@@ -264,7 +271,108 @@ try {
     if (!scroller) return null;
     return { top: scroller.scrollTop, remaining: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight };
   })()`);
-  if (mode === "before") {
+  if (mode === "initialization") {
+    const dialog = "document.querySelector('[role=dialog]')";
+    const isOpen = () => evaluate(`Boolean(${dialog})`);
+    const visit = async (id, width, height) => {
+      await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      await cdp("Page.navigate", { url: `http://127.0.0.1:${appPort}${sessionPath}${id}` });
+      await waitForText("Đang chuẩn bị phiên luyện nói");
+      await until(() => sockets.get(id), "Missing socket");
+      await waitForText("Đang đồng bộ phiên");
+    };
+    const socketEvent = (id, type, payload) => sockets.get(id).send(JSON.stringify({ type, sessionId: id, payload }));
+    for (const [device, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844]]) {
+      const id = `initialization-${device}`;
+      await visit(id, width, height);
+      assert.ok(await evaluate("document.querySelector('[data-speaking-control]').disabled"));
+      socketEvent(id, "SESSION_STATE", session(id));
+      await waitForText("Đang chuẩn bị hội thoại");
+      assert.ok(await evaluate(`(() => {
+        const rect = ${dialog}.getBoundingClientRect();
+        const overlay = document.querySelector('[data-slot=dialog-overlay]');
+        return Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 2 &&
+          Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 2 &&
+          document.elementFromPoint(10, 10) === overlay &&
+          document.elementFromPoint(10, innerHeight - 10) === overlay &&
+          document.body.hasAttribute('data-scroll-locked') &&
+          ${dialog}.contains(document.activeElement);
+      })()`), "Modal must be centered, above the shell and footer, and lock focus and scroll");
+      await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: 10, y: 10, button: "left", clickCount: 1 });
+      await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 10, y: 10, button: "left", clickCount: 1 });
+      assert.ok(await isOpen(), "Escape and outside click must keep the dialog open");
+      await checkOverflow(width);
+      await capture(`initialization-${device}`);
+      const checkOpeningPlayback = device === "mobile";
+      if (checkOpeningPlayback) {
+        await evaluate(`HTMLMediaElement.prototype.play = function () {
+          window.openingPlayback = { audio: this, modalVisible: !!(${dialog} || document.querySelector('[data-slot=dialog-overlay]')) };
+          return Promise.resolve();
+        }`);
+        socketEvent(id, "OPENING_RESULT", intro);
+        await waitForText(intro.reply);
+        socketEvent(id, "TTS_STARTED", { mimeType: "audio/wav" });
+        for (let offset = 0; offset < wav.length; offset += 8192) {
+          const header = Buffer.alloc(28);
+          header.write("SPK2"); header[4] = 2; header.writeUInt32BE(offset / 8192, 24);
+          sockets.get(id).send(Buffer.concat([header, wav.subarray(offset, offset + 8192)]));
+        }
+        socketEvent(id, "TTS_COMPLETED", { byteLength: wav.length });
+        await sleep(150);
+        assert.ok(await isOpen(), "Opening text alone should keep the initializing session blocked");
+        assert.equal(await evaluate("Boolean(window.openingPlayback)"), false, "Opening audio started behind the dialog");
+      }
+      pendingOpening.delete(id);
+      holdSessionState.delete(id);
+      if (checkOpeningPlayback) socketEvent(id, "SESSION_STATE", session(id));
+      else socketEvent(id, "OPENING_RESULT", { ...intro, audioStatus: "AUDIO_FAILED", audioAvailable: false });
+      await until(async () => !(await isOpen()), "Dialog did not close when opening text was available");
+      if (checkOpeningPlayback) {
+        await until(() => evaluate("Boolean(window.openingPlayback)"), "Buffered opening did not play");
+        assert.equal(await evaluate("window.openingPlayback.modalVisible"), false);
+        assert.ok(await evaluate("document.querySelector('[data-speaking-control]').disabled"), "Recording must stay locked during playback");
+        await evaluate("window.openingPlayback.audio.dispatchEvent(new Event('ended'))");
+      }
+      await until(() => evaluate("!document.querySelector('[data-speaking-control]').disabled"), "Recording stayed locked after initialization");
+      const oldSocket = sockets.get(id);
+      oldSocket.close();
+      await waitForText("Đang nối lại");
+      assert.equal(await isOpen(), false, "Reconnect reopened the dialog");
+      await until(() => sockets.get(id) !== oldSocket, "Reconnect did not open a new socket");
+      await until(() => evaluate("!document.querySelector('[data-speaking-control]').disabled"), "Recording stayed locked after reconnect");
+      assert.equal(await isOpen(), false);
+      if (device === "mobile") {
+        const currentSocket = sockets.get(id);
+        holdSessionState.add(id);
+        await cdp("Page.reload");
+        await until(() => sockets.get(id) !== currentSocket, "Reload did not open a new socket");
+        await waitForText("Đang đồng bộ phiên");
+        assert.ok(await isOpen(), "Reload must wait for synchronization even with saved opening text");
+        socketEvent(id, "SESSION_STATE", session(id));
+        await until(async () => !(await isOpen()), "Reload did not restore the saved session");
+      }
+    }
+    // Shorten the initialization deadline in this scenario while leaving other timers intact.
+    await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.endsWith("/initialization-retry")) {
+      const schedule = window.setTimeout;
+      window.setTimeout = (callback, delay, ...args) => schedule(callback, delay === 60000 ? 5000 : delay, ...args);
+    }` });
+    const retryId = "initialization-retry";
+    await visit(retryId, 390, 844);
+    await waitForText("Phiên luyện nói mất quá nhiều thời gian");
+    assert.equal(await evaluate(`${dialog}.querySelector('a').getAttribute('href')`), "/topics/cafe/speaking");
+    await capture("initialization-timeout");
+    const failedSocket = sockets.get(retryId);
+    await until(() => failedSocket.readyState === 3, "A timed-out socket must close before retry");
+    await click("button", "Thử lại");
+    await until(() => sockets.get(retryId) !== failedSocket, "Retry did not establish a fresh socket");
+    await waitForText("Đang đồng bộ phiên");
+    socketEvent(retryId, "SESSION_STATE", session(retryId));
+    await until(async () => !(await isOpen()), "Retry did not recover the original session");
+    assert.equal(requests.filter(value => value === `POST /api/v1/speaking/sessions/${retryId}/socket-ticket`).length, 2);
+    assert.equal(requests.filter(value => /^POST .*\/sessions(?:$|\/.*\/resume$)/.test(value)).length, 0);
+  } else if (mode === "before") {
     await open("exchange");
     await capture("before-workspace");
     await open("partial", true);
@@ -316,8 +424,17 @@ try {
       await open("partial", true, width, 900);
       await capture(`assessment-${width}`);
     }
-    await open("pending", true);
-    await waitForText("Đang đánh giá");
+    await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.endsWith("/pending/result")) {
+      const schedule = window.setTimeout;
+      window.setTimeout = (callback, delay, ...args) => schedule(callback, delay === 60000 ? 4000 : delay, ...args);
+    }` });
+    await open("pending", true, 390, 844);
+    await waitForText("Đang hoàn tất đánh giá");
+    assert.equal(await evaluate("document.querySelector('[aria-label=\"Điểm theo kỹ năng\"], #feedback-title') === null"), true);
+    await capture("assessment-loading-mobile");
+    await click("button", "Nghe phản hồi AI");
+    await until(() => requests.some(value => value === "GET /api/v1/speaking/sessions/pending/opening/audio"), "Opening playback must remain available during assessment");
+    await waitForText("đang mất nhiều thời gian hơn dự kiến");
     await open("exchange");
     sockets.get("exchange").close();
     await waitForText("Đang nối lại");
