@@ -87,6 +87,9 @@ export function SpeakingEntry({ scope: scopeInput }: { scope: SpeakingScope }) {
   const returnTo = rawReturnTo?.startsWith("/") && !rawReturnTo.startsWith("//")
     ? rawReturnTo : `/topics/${encodeURIComponent(scope.topicId)}`;
   const entryPath = speakingEntryPath(scope);
+  const preparationPath = rawReturnTo === returnTo
+    ? `${entryPath}?${new URLSearchParams({ from: returnTo })}`
+    : entryPath;
   const historyLink = speakingHistoryUrl({ kind: "exact", scope, page: 0, origin: entryPath });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
@@ -136,7 +139,7 @@ export function SpeakingEntry({ scope: scopeInput }: { scope: SpeakingScope }) {
       if (!mounted.current) return;
       const session = await speakingV2Service.create(scope);
       if (!mounted.current) return;
-      navigate(`/speaking/sessions/${encodeURIComponent(session.sessionId)}`, { state: { returnTo } });
+      navigate(`/speaking/sessions/${encodeURIComponent(session.sessionId)}`, { state: { returnTo, preparationPath } });
     } catch (cause) {
       if (!mounted.current) return;
       if (cause instanceof SpeakingV2ApiError && cause.code === "ACTIVE_SESSION_EXISTS" && cause.activeSessionId) {
@@ -151,7 +154,7 @@ export function SpeakingEntry({ scope: scopeInput }: { scope: SpeakingScope }) {
     try {
       const session = await speakingV2Service.resume(active);
       if (!mounted.current) return;
-      navigate(`/speaking/sessions/${encodeURIComponent(session.sessionId)}`, { state: { returnTo } });
+      navigate(`/speaking/sessions/${encodeURIComponent(session.sessionId)}`, { state: { returnTo, preparationPath } });
     } catch (cause) { if (mounted.current) setOperationErrorText(cause instanceof Error ? cause.message : "Không tiếp tục được phiên."); }
     finally { if (mounted.current) setBusy(false); }
   }
@@ -167,7 +170,7 @@ export function SpeakingEntry({ scope: scopeInput }: { scope: SpeakingScope }) {
       if ("sessionId" in result && result.status === "REPLACING") {
         setOperationErrorText("Phiên cũ đang kết thúc. Tải lại sau ít giây để bắt đầu phiên mới."); return;
       }
-      navigate(`/speaking/sessions/${encodeURIComponent(result.sessionId)}`, { state: { returnTo } });
+      navigate(`/speaking/sessions/${encodeURIComponent(result.sessionId)}`, { state: { returnTo, preparationPath } });
     } catch (cause) {
       if (!mounted.current) return;
       setOperationErrorText(cause instanceof SpeakingV2ApiError && cause.activeSessionId

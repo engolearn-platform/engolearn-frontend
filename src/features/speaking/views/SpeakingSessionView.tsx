@@ -4,11 +4,14 @@ import { Button } from "@/core/components/shadcn/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/core/components/shadcn/dialog";
 import { Mic, Square } from "lucide-react";
 import ConversationTimeline from "@features/speaking/components/conversation/ConversationTimeline";
+import SpeakingInitializationDialog from "@features/speaking/components/conversation/SpeakingInitializationDialog";
 import { speakingV2Service } from "@features/speaking/services/speaking-v2.service";
 import { useSpeakingV2Stream } from "@features/speaking/hooks/useSpeakingV2Stream";
 import type { SpeakingSession, SpeakingTurn } from "@features/speaking/types/speaking-v2.types";
 import { speakingEntryPath, speakingHistoryUrl } from "@features/speaking/utils/speaking-history-navigation";
 import { speakingLiveTurn } from "@features/speaking/utils/speaking-live-turn";
+
+const INITIALIZATION_TIMEOUT_MS = 60_000;
 
 function backPath(session: SpeakingSession | null, locationState: unknown) {
   const state = locationState as { returnTo?: unknown } | null;
@@ -21,26 +24,58 @@ function backPath(session: SpeakingSession | null, locationState: unknown) {
 
 export default function SpeakingSessionView() {
   const { sessionId = "" } = useParams();
+  return <SpeakingSessionAttempts key={sessionId} sessionId={sessionId} />;
+}
+
+function SpeakingSessionAttempts({ sessionId }: { sessionId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  return <SpeakingSessionWorkspace key={attempt} sessionId={sessionId} onRetry={() => setAttempt(value => value + 1)} />;
+}
+
+function SpeakingSessionWorkspace({ sessionId, onRetry }: { sessionId: string; onRetry: () => void }) {
   const location = useLocation(); const navigate = useNavigate();
   const [session, setSession] = useState<SpeakingSession | null>(null);
   const [turns, setTurns] = useState<SpeakingTurn[]>([]);
-  const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [endChoice, setEndChoice] = useState(false);
+  const [initializationError, setInitializationError] = useState("");
+  const [initialized, setInitialized] = useState(false);
+  const [error, setError] = useState(""); const [endChoice, setEndChoice] = useState(false);
   const replayAudio = useRef<HTMLAudioElement | null>(null);
   const replayRequest = useRef(0);
-  const refreshRequest = useRef(0); const routeSessionId = useRef(sessionId); routeSessionId.current = sessionId; const mounted = useRef(true);
+  const refreshRequest = useRef(0); const mounted = useRef(true);
   const backTo = backPath(session, location.state);
   const historyPath = session ? speakingHistoryUrl({ kind: "exact", scope: session.scope, page: 0, origin: speakingEntryPath(session.scope) }) : "/speaking/history";
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     const request = ++refreshRequest.current;
-    const [latest, allTurns] = await Promise.all([speakingV2Service.get(sessionId), speakingV2Service.allTurns(sessionId)]);
-    if (mounted.current && request === refreshRequest.current && routeSessionId.current === sessionId) { setSession(latest); setTurns(allTurns); }
+    const [latest, allTurns] = await Promise.all([speakingV2Service.get(sessionId, signal), speakingV2Service.allTurns(sessionId, signal)]);
+    if (mounted.current && !signal?.aborted && request === refreshRequest.current) { setSession(latest); setTurns(allTurns); }
     return latest;
   }, [sessionId]);
   const mergeTurns = useCallback((fresh: SpeakingTurn[]) => setTurns(previous => {
     const merged = new Map(previous.map(turn => [turn.turnId, turn])); fresh.forEach(turn => merged.set(turn.turnId, turn));
     return [...merged.values()].sort((a, b) => a.sequence - b.sequence);
   }), []);
-  const stream = useSpeakingV2Stream(session, setSession, setError, mergeTurns);
+  const initializationFailed = Boolean(initializationError);
+  const stream = useSpeakingV2Stream(initializationFailed ? null : session, setSession, setError, mergeTurns, initialized);
+  const ready = !initializationFailed && session?.status === "ACTIVE" && stream.synchronized && Boolean(session.opening?.reply.trim());
+  const terminal = session?.status === "CLOSING" || session?.status === "ENDED";
+  const initializing = !initialized && !ready && !terminal;
+  const entryPath = (location.state as { preparationPath?: string } | null)?.preparationPath;
+  const preparationPath = entryPath?.startsWith("/topics/") && !entryPath.includes("\\")
+    ? entryPath : session ? speakingEntryPath(session.scope) : "/topics";
+  const initializationDialog = initializing ? <SpeakingInitializationDialog
+    status={!session ? "Đang tải thông tin phiên…" : stream.connection !== "connected" ? "Đang thiết lập kết nối…"
+      : !stream.synchronized ? "Đang đồng bộ phiên…" : "Đang chuẩn bị hội thoại…"}
+    error={initializationError} preparationPath={preparationPath} onRetry={onRetry} /> : null;
+
+  useEffect(() => { if (ready) setInitialized(true); }, [ready]);
+  useEffect(() => {
+    if (initializing && stream.initializationFailure) setInitializationError(stream.initializationFailure);
+  }, [initializing, stream.initializationFailure]);
+  useEffect(() => {
+    if (!initializing || initializationFailed) return;
+    const timeout = setTimeout(() => setInitializationError("Phiên luyện nói mất quá nhiều thời gian để chuẩn bị. Vui lòng thử lại."), INITIALIZATION_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, [initializing, initializationFailed]);
   const stopReplay = useCallback(() => {
     replayRequest.current++;
     const audio = replayAudio.current; replayAudio.current = null;
@@ -66,18 +101,26 @@ export default function SpeakingSessionView() {
   const pollStatus = session?.status;
   const pollAssessmentStatus = session?.assessmentStatus;
   const activeSessionId = session?.status === "ACTIVE" ? session.sessionId : null;
-  useEffect(() => { mounted.current = true; let current = true; void refresh().catch(cause => { if (current) setError(cause instanceof Error ? cause.message : "Không tải được phiên Speaking."); })
-    .finally(() => { if (current) setLoading(false); }); return () => { current = false; mounted.current = false; }; }, [refresh]);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    if (pollStatus !== "INITIALIZING" || !pollSessionId) return;
-    let stopped = false; let timer: ReturnType<typeof setTimeout>;
+    if (initializationFailed) return;
+    const controller = new AbortController();
+    void refresh(controller.signal).catch(cause => {
+      if (!controller.signal.aborted) setInitializationError(cause instanceof Error ? cause.message : "Không tải được phiên luyện nói.");
+    });
+    return () => controller.abort();
+  }, [refresh, initializationFailed]);
+  useEffect(() => {
+    if (initializationFailed || pollStatus !== "INITIALIZING" || !pollSessionId) return;
+    const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
-      try { const latest = await speakingV2Service.get(pollSessionId); if (stopped) return; setSession(latest);
+      try { const latest = await speakingV2Service.get(pollSessionId, controller.signal); if (controller.signal.aborted) return;
         if (latest.status === "INITIALIZING") timer = setTimeout(poll, 1200);
-      } catch { if (!stopped) timer = setTimeout(poll, 2000); }
+        else setSession(current => current?.status === "INITIALIZING" ? { ...latest, opening: latest.opening ?? current.opening } : current);
+      } catch { if (!controller.signal.aborted) timer = setTimeout(poll, 2000); }
     };
-    timer = setTimeout(poll, 500); return () => { stopped = true; clearTimeout(timer); };
-  }, [pollSessionId, pollStatus]);
+    timer = setTimeout(poll, 500); return () => { controller.abort(); clearTimeout(timer); };
+  }, [pollSessionId, pollStatus, initializationFailed]);
   useEffect(() => { if (completedSessionId) navigate(`/speaking/sessions/${encodeURIComponent(completedSessionId)}/result`, { replace: true, state: location.state }); }, [completedSessionId, navigate, location.state]);
   useEffect(() => {
     if (!pollSessionId || (pollStatus !== "CLOSING" && pollStatus !== "ENDED") || pollAssessmentStatus === "READY" || pollAssessmentStatus === "PARTIAL" || pollAssessmentStatus === "UNAVAILABLE") return;
@@ -90,7 +133,7 @@ export default function SpeakingSessionView() {
     timer = setTimeout(poll, delay); return () => { stopped = true; clearTimeout(timer); };
   }, [pollSessionId, pollStatus, pollAssessmentStatus]);
   useEffect(() => {
-    if (!activeSessionId) return;
+    if (!activeSessionId || initializing) return;
     let stopped = false; let request = 0;
     const timer = setInterval(() => { const current = ++request; void speakingV2Service.allTurns(activeSessionId).then(fresh => {
       if (stopped || current !== request) return;
@@ -100,11 +143,10 @@ export default function SpeakingSessionView() {
       });
     }).catch(() => {}); }, 4000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [activeSessionId]);
+  }, [activeSessionId, initializing]);
 
-  if (loading) return <div className="grid h-full min-h-0 place-items-center p-5"><p role="status">Đang mở phiên luyện nói…</p></div>;
-  if (!session) return <div className="mx-auto max-w-4xl p-5"><div role="alert" className="rounded-xl border border-error/30 p-4">{error || "Không tìm thấy phiên Speaking."}</div><Button variant="outline" className="mt-4 min-h-12" onClick={() => void refresh().catch(cause => setError(String(cause)))}>Tải lại</Button></div>;
-  const recordingAllowed = stream.connection === "connected" && session.status === "ACTIVE" && stream.recording === "idle" && !stream.playing && !stream.recoverableTurn;
+  if (!session) return <>{initializationDialog}</>;
+  const recordingAllowed = ready && stream.recording === "idle" && !stream.playing && !stream.recoverableTurn;
   const replayEnabled = stream.connection === "connected" && stream.recording === "idle" && !stream.playing;
   const { turns: visibleTurns, liveText } = speakingLiveTurn(turns, stream.interim, stream.recording);
   const connectionLabel = stream.connection === "connected" ? "Đã kết nối" : stream.connection === "connecting" ? "Đang kết nối" : stream.connection === "reconnecting" ? "Đang nối lại" : "Mất kết nối";
@@ -115,12 +157,13 @@ export default function SpeakingSessionView() {
         : stream.recording === "sealing" || activeTurnStatus === "TRANSCRIBING" ? ["Đang chuyển lời nói thành văn bản", "Đang xử lý bản ghi của bạn."]
           : activeTurnStatus === "GENERATING" || stream.recording === "processing" ? ["AI đang soạn phản hồi", "Phản hồi sẽ xuất hiện trong hội thoại."]
             : stream.playing ? ["AI đang phát âm thanh", "Bạn có thể dừng phát để tiếp tục."]
-              : stream.connection === "connected" && session.status === "ACTIVE" ? ["Sẵn sàng cho lượt tiếp theo", stream.recoverableTurn ? "Bỏ lượt ghi âm chưa hoàn tất để tiếp tục." : "Micro đã sẵn sàng."]
+              : ready ? ["Sẵn sàng cho lượt tiếp theo", stream.recoverableTurn ? "Bỏ lượt ghi âm chưa hoàn tất để tiếp tục." : "Micro đã sẵn sàng."]
+                : stream.connection === "connected" ? ["Đang đồng bộ phiên", "Đang cập nhật hội thoại đã lưu."]
                 : session.status === "INITIALIZING" || stream.connection === "connecting" ? ["Đang chuẩn bị hội thoại", "Đang thiết lập kết nối."]
                   : stream.connection === "reconnecting" ? ["Đang kết nối lại", "Hội thoại sẽ tiếp tục khi kết nối được khôi phục."]
                     : ["Mất kết nối", "Đang thử khôi phục kết nối. Bạn chưa thể ghi âm."];
   const retryableTurn = turns.find(turn => turn.turnId === stream.retryableTurnId);
-  return <div className="flex h-full min-h-0 flex-col bg-background" aria-busy={loading}>
+  return <>{initializationDialog}<div className="flex h-full min-h-0 flex-col bg-background" aria-busy={initializing && !initializationFailed}>
     <header className="shrink-0 border-b border-outline-variant bg-surface-container-lowest px-5 py-3 sm:px-8">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -184,5 +227,5 @@ export default function SpeakingSessionView() {
       </DialogContent>
     </Dialog>
     {session.status === "ENDED" && <section role="status" className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-learning-note p-4">Đang tải kết quả… <Link className="underline" to={`/speaking/sessions/${encodeURIComponent(session.sessionId)}/result`} state={location.state}>Mở kết quả</Link></section>}
-  </div>;
+  </div></>;
 }

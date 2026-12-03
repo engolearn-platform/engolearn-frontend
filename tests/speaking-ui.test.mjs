@@ -362,7 +362,8 @@ test("ACTIVE_SESSION_EXISTS reloads authority and replacement asks before prefli
 });
 
 test("mounted V2 hook waits for admission, caps PCM and releases the microphone", async t => {
-  const limitedSession = { ...session, limits: { ...session.limits, maxTurnAudioMs: 150 } };
+  const limitedSession = { ...session, opening: { reply: "Welcome!", hint: null, audioStatus: "AUDIO_FAILED", audioAvailable: false },
+    limits: { ...session.limits, maxTurnAudioMs: 150 } };
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const path = new URL(url).pathname; requests.push(path);
@@ -409,6 +410,9 @@ test("mounted V2 hook waits for admission, caps PCM and releases the microphone"
   await act(async () => { FakeWebSocket.last.open(); await wait(50); });
   assert.equal(state.connection, "connected", `${errors.join(" | ")} requests=${requests.join(",")} socketState=${FakeWebSocket.last.readyState} hasOpen=${typeof FakeWebSocket.last.onopen}`);
 
+  await act(async () => state.startTurn());
+  assert.equal(commands().some(message => message.type === "START_TURN"), false, "an open socket without session state cannot admit a turn");
+  await act(async () => FakeWebSocket.last.receive({ type: "SESSION_STATE", sessionId: session.sessionId, payload: limitedSession }));
   await act(async () => state.startTurn());
   assert.equal(tracks.length, 0, "microphone must remain closed before server admission");
   const startCommand = commands().find(message => message.type === "START_TURN");
@@ -514,7 +518,9 @@ test("mounted result refreshes the terminal session and loads turns beyond the f
     }
     if (path.endsWith(`/sessions/${session.sessionId}/assessment`)) {
       assessmentReads++;
-      return Response.json({ data: assessmentReads === 1 ? { ...assessment, status: "PENDING" } : assessment });
+      if (assessmentReads === 2) return Response.json({ code: "TEMPORARILY_UNAVAILABLE" }, { status: 503 });
+      const status = assessmentReads === 1 ? "PENDING" : assessmentReads === 3 ? "FINALIZING" : "PARTIAL";
+      return Response.json({ data: { ...assessment, status } });
     }
     if (path.endsWith(`/sessions/${session.sessionId}`)) {
       sessionReads++; return Response.json({ data: sessionReads === 1 ? closing : ended });
@@ -528,7 +534,19 @@ test("mounted result refreshes the terminal session and loads turns beyond the f
   await act(async () => { root.render(h(RouterProvider, { router: appRouter })); await wait(100); });
   assert.match(container.textContent, /29 lượt hội thoại/);
   assert.match(container.textContent, /Turn 21/);
+  assert.match(container.querySelector("h2")?.textContent, /Đang hoàn tất đánh giá/);
+  assert.equal(container.querySelector("[aria-label='Điểm theo kỹ năng'], #feedback-title"), null);
+  assert.ok(container.querySelector("nav[aria-label='Thao tác kết quả'] a[href]"));
   await act(async () => { await wait(2700); });
+  assert.match(container.querySelector("[role='alert']")?.textContent, /sẽ tự thử lại/);
+  assert.match(container.textContent, /Turn 21/, "polling failures leave the saved timeline visible");
+  await act(async () => { await wait(2600); });
+  assert.equal(assessmentReads, 3);
+  assert.equal(container.querySelector("[aria-label='Điểm theo kỹ năng'], #feedback-title"), null, "FINALIZING still shows the loading section");
+  assert.equal(container.querySelector("[role='alert']"), null, "successful polling clears the transient alert");
+  await act(async () => { await wait(2700); });
+  assert.ok(container.querySelector("[aria-label='Điểm theo kỹ năng']"));
+  assert.ok(container.querySelector("#feedback-title"));
   assert.match(container.textContent, /Kết quả một phần/, "final assessment remains visible when history refresh fails");
   assert.doesNotMatch(container.textContent, /PARTIAL/, "assessment enums are translated for learners");
   assert.match(container.textContent, /30 lượt hội thoại/, "the final session counters refresh even if turn history is temporarily unavailable");
@@ -649,7 +667,8 @@ test("mounted hook reconciles sealed and receiving turns and retries the same fa
   }
   globalThis.WebSocket = FakeWebSocket; dom.window.WebSocket = FakeWebSocket;
   let currentSession = openingSession; let state;
-  function Probe() { state = hookModule.useSpeakingV2Stream(currentSession, value => { currentSession = value; }, () => {}); return h("p", null, state.connection); }
+  let openingPlaybackEnabled = false;
+  function Probe() { state = hookModule.useSpeakingV2Stream(currentSession, value => { currentSession = value; }, () => {}, undefined, openingPlaybackEnabled); return h("p", null, state.connection); }
   const container = document.body.appendChild(document.createElement("div")); const root = createRoot(container);
   t.after(async () => { await act(async () => root.unmount()); container.remove(); });
   await act(async () => { root.render(h(Probe)); await wait(30); });
@@ -673,7 +692,9 @@ test("mounted hook reconciles sealed and receiving turns and retries the same fa
     socket.receive({ type: "TTS_COMPLETED", sessionId: session.sessionId, payload: { byteLength: 2 } });
     await wait(20);
   });
-  assert.equal(played.at(-1), "blob:opening-audio", "opening speech uses streamed playback");
+  assert.deepEqual(played, [], "opening audio stays silent while initialization blocks playback");
+  await act(async () => { openingPlaybackEnabled = true; root.render(h(Probe)); });
+  assert.deepEqual(played, ["blob:opening-audio"], "the buffered opening plays once after initialization");
   assert.equal(state.playing, true);
 
   await act(async () => socket.receive({ type: "SESSION_STATE", sessionId: session.sessionId, payload: { ...session,

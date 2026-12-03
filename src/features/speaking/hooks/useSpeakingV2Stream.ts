@@ -49,11 +49,15 @@ function sessionCanAdvance(current: SpeakingSession | null, next: SpeakingSessio
 }
 
 export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: (value: SpeakingSession) => void, onError: (message: string) => void,
-  onTurns?: (value: SpeakingTurn[]) => void) {
+  onTurns?: (value: SpeakingTurn[]) => void, openingPlaybackEnabled = false) {
   const [connection, setConnection] = useState<SpeakingConnectionState>("disconnected");
+  const [socketStateReceived, setSocketStateReceived] = useState(false);
+  const [socketTurnsLoaded, setSocketTurnsLoaded] = useState(false);
+  const [initializationFailure, setInitializationFailure] = useState("");
   const [recording, setRecording] = useState<SpeakingRecordingState>("idle");
   const [interim, setInterim] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [pendingOpeningAudio, setPendingOpeningAudio] = useState<{ blob: Blob; socket: WebSocket } | null>(null);
   const [recoverableTurn, setRecoverableTurn] = useState<SpeakingSession["activeTurn"]>(null);
   const [retryableTurnId, setRetryableTurnId] = useState<string | null>(null);
   const recordingRef = useRef(recording); recordingRef.current = recording;
@@ -77,8 +81,11 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
   else if (!session) sessionRef.current = null;
   sessionFn.current = onSession; errorFn.current = onError;
   const applySession = useCallback((next: SpeakingSession, orderedSocketState = false) => {
-    if (!sessionCanAdvance(sessionRef.current, next, orderedSocketState)) return false;
-    sessionRef.current = next; sessionFn.current(next); return true;
+    const current = sessionRef.current;
+    if (!sessionCanAdvance(current, next, orderedSocketState)) return false;
+    const opening = next.opening ?? (current?.sessionId === next.sessionId ? current.opening : null);
+    const updated = opening === next.opening ? next : { ...next, opening };
+    sessionRef.current = updated; sessionFn.current(updated); return true;
   }, []);
 
   const stopCapture = useCallback(() => {
@@ -91,6 +98,30 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
     if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
     audioUrl.current = null; setPlaying(false);
   }, []);
+  const playAudio = useCallback((blob: Blob) => {
+    stopPlayback();
+    const objectUrl = URL.createObjectURL(blob);
+    const audio = new Audio(objectUrl);
+    audioUrl.current = objectUrl;
+    audioRef.current = audio;
+    setPlaying(true);
+    audio.onended = () => { if (audioRef.current === audio) stopPlayback(); };
+    const fail = (message: string) => {
+      if (audioRef.current !== audio) return;
+      stopPlayback();
+      errorFn.current(message);
+    };
+    audio.onerror = () => fail("Audio chưa phát được; nội dung văn bản vẫn có thể xem.");
+    void audio.play().catch(() => fail("Trình duyệt chặn phát audio. Bạn vẫn có thể đọc phản hồi."));
+  }, [stopPlayback]);
+  useEffect(() => {
+    if (!openingPlaybackEnabled || !pendingOpeningAudio) return;
+    setPendingOpeningAudio(null);
+    if (pendingOpeningAudio.socket === socketRef.current && pendingOpeningAudio.socket.readyState === WebSocket.OPEN
+      && sessionRef.current?.status === "ACTIVE" && recordingRef.current === "idle" && !pendingClientId.current) {
+      playAudio(pendingOpeningAudio.blob);
+    }
+  }, [openingPlaybackEnabled, pendingOpeningAudio, playAudio]);
   const send = useCallback((type: string, payload: object, turnId?: string, requestId = crypto.randomUUID()) => {
     const current = sessionRef.current; const socket = socketRef.current;
     if (!current || socket?.readyState !== WebSocket.OPEN) return false;
@@ -121,13 +152,15 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
     try { applySession(await speakingV2Service.end(current)); }
     catch (cause) { errorFn.current(cause instanceof Error ? cause.message : "Không kết thúc được phiên."); }
   }, [applySession, cancelTurn]);
+  const synchronized = connection === "connected" && socketStateReceived && socketTurnsLoaded;
   const startTurn = useCallback(() => {
-    if (!sessionRef.current || connection !== "connected" || recording !== "idle" || playing) return;
+    const current = sessionRef.current;
+    if (!synchronized || current?.status !== "ACTIVE" || !current.opening?.reply.trim() || recording !== "idle" || playing) return;
     const clientTurnId = crypto.randomUUID(); const requestId = crypto.randomUUID();
     pendingClientId.current = clientTurnId; pendingStartRequestId.current = requestId;
     if (send("START_TURN", { clientTurnId }, undefined, requestId)) setRecording("requesting");
     else { pendingClientId.current = null; pendingStartRequestId.current = null; }
-  }, [connection, playing, recording, send]);
+  }, [synchronized, playing, recording, send]);
 
   const captureAcceptedTurn = useCallback(async (turnId: string) => {
     const current = sessionRef.current;
@@ -174,29 +207,38 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
   }, []);
   const syncNow = useCallback(async () => {
     const current = sessionRef.current; if (!current) return;
+    const socket = socketRef.current;
     const request = ++syncRequestRef.current;
+    send("SYNC_SESSION", {});
     try {
       const [latest, turns] = await Promise.all([speakingV2Service.get(current.sessionId), speakingV2Service.allTurns(current.sessionId)]);
       if (request !== syncRequestRef.current || sessionRef.current?.sessionId !== current.sessionId) return;
       if (applySession(latest)) reconcileActiveTurn(latest.activeTurn);
       onTurns?.(turns);
+      if (socket && socketRef.current === socket && socket.readyState === WebSocket.OPEN) setSocketTurnsLoaded(true);
     } catch (cause) { errorFn.current(cause instanceof Error ? cause.message : "Không đồng bộ được phiên."); }
-  }, [applySession, onTurns, reconcileActiveTurn]);
+  }, [applySession, onTurns, reconcileActiveTurn, send]);
 
   const activeSessionId = session?.sessionId;
   const activeControllerEpoch = session?.controllerEpoch;
   const activeWsPath = session?.wsPath;
   useEffect(() => {
+    setSocketStateReceived(false);
+    setSocketTurnsLoaded(false);
+    setInitializationFailure("");
+    setPendingOpeningAudio(null);
     if (!activeSessionId || !activeWsPath || sessionRef.current?.status === "ENDED") { setConnection("disconnected"); return; }
     let stopped = false; let retries = 0; let timer: ReturnType<typeof setTimeout> | undefined;
     const sessionId = activeSessionId; const controllerEpoch = activeControllerEpoch!;
-    const sync = async () => {
+    const sync = async (signal?: AbortSignal) => {
+      const socket = socketRef.current;
       const request = ++syncRequestRef.current;
       try {
-        const [latest, turns] = await Promise.all([speakingV2Service.get(sessionId), speakingV2Service.allTurns(sessionId)]);
-        if (stopped || request !== syncRequestRef.current || sessionRef.current?.sessionId !== sessionId) return [];
+        const [latest, turns] = await Promise.all([speakingV2Service.get(sessionId, signal), speakingV2Service.allTurns(sessionId, signal)]);
+        if (stopped || request !== syncRequestRef.current || socketRef.current !== socket || sessionRef.current?.sessionId !== sessionId) return [];
         if (applySession(latest)) reconcileActiveTurn(latest.activeTurn);
         if (onTurns) onTurns(turns);
+        if (socket?.readyState === WebSocket.OPEN) setSocketTurnsLoaded(true);
         const failed = retryableFailureRef.current;
         if (failed && failed.retryable && !latest.activeTurn && latest.status === "ACTIVE" && turns.some(turn => turn.turnId === failed.turnId && Boolean(turn.transcript?.trim()))) {
           setRetryableTurnId(failed.turnId);
@@ -208,15 +250,27 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
           }
         }
         return turns;
-      } catch { return []; /* the visible Sync action can retry */ }
+      } catch {
+        if (!stopped && signal && socketRef.current === socket && request === syncRequestRef.current) {
+          const message = "Không đồng bộ được hội thoại đã lưu. Vui lòng thử lại.";
+          setInitializationFailure(message); errorFn.current(message);
+        }
+        return [];
+      }
+    };
+    const requests = new AbortController();
+    let socketSync: AbortController | undefined;
+    const failConnection = (message: string) => {
+      setConnection("disconnected"); setInitializationFailure(message); errorFn.current(message);
     };
     const connect = async () => {
       if (stopped) return; setConnection(retries ? "reconnecting" : "connecting");
       try {
-        const { ticket } = await speakingV2Service.ticket({ sessionId, controllerEpoch }); if (stopped) return;
+        const { ticket } = await speakingV2Service.ticket({ sessionId, controllerEpoch }, requests.signal); if (stopped) return;
         const url = buildSpeakingSocketUrl(activeWsPath, ticket, window.location.origin, import.meta.env.VITE_WS_BASE_URL);
         const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; socketRef.current = socket;
-        socket.onopen = () => { if (stopped || socketRef.current !== socket) return; retries = 0; setConnection("connected"); void sync();
+        socket.onopen = () => { if (stopped || socketRef.current !== socket) return; retries = 0; setConnection("connected");
+          socketSync = new AbortController(); void sync(socketSync.signal);
           socket.send(JSON.stringify({ type: "SYNC_SESSION", sessionId, requestId: crypto.randomUUID(), payload: {} })); };
         socket.onmessage = event => {
           if (stopped || socketRef.current !== socket) return;
@@ -230,7 +284,11 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
           if (message.sessionId !== sessionId) return;
           const payload = message.payload as Record<string, unknown>;
           if (message.type === "SESSION_STATE" && payload.sessionId === sessionId) {
-            const next = payload as unknown as SpeakingSession; if (applySession(next, true)) reconcileActiveTurn(next.activeTurn);
+            const next = payload as unknown as SpeakingSession;
+            if (next.controllerEpoch === controllerEpoch) {
+              if (applySession(next, true)) reconcileActiveTurn(next.activeTurn);
+              setSocketStateReceived(true);
+            }
           }
           if (message.type === "OPENING_RESULT") { const current = sessionRef.current; if (current) applySession({ ...current, opening: payload as unknown as SpeakingSession["opening"] }); }
           if (message.type === "TURN_ACCEPTED" && typeof message.turnId === "string"
@@ -270,10 +328,8 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
           if (message.type === "TTS_COMPLETED") {
             const blob = new Blob(audioParts.current.map(part => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength)), { type: "audio/wav" });
             if (blob.size && (!Number.isFinite(payload.byteLength) || blob.size === Number(payload.byteLength))) {
-              stopPlayback(); const objectUrl = URL.createObjectURL(blob); audioUrl.current = objectUrl;
-              const audio = new Audio(objectUrl); audioRef.current = audio; audio.onended = stopPlayback;
-              audio.onerror = () => { stopPlayback(); errorFn.current("Audio chưa phát được; nội dung văn bản vẫn có thể xem."); };
-              void audio.play().then(() => setPlaying(true)).catch(() => errorFn.current("Trình duyệt chặn phát audio. Bạn vẫn có thể đọc phản hồi."));
+              if (audioTurn.current === null) setPendingOpeningAudio({ blob, socket });
+              else playAudio(blob);
             } else errorFn.current("Audio bị thiếu dữ liệu; hãy dùng nội dung văn bản.");
             audioTurn.current = null; audioParts.current = [];
           }
@@ -294,22 +350,23 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
         };
         socket.onclose = () => {
           if (stopped || socketRef.current !== socket) return; socketRef.current = null; turnRef.current = null; pendingClientId.current = null; pendingStartRequestId.current = null;
+          socketSync?.abort(); setSocketStateReceived(false); setSocketTurnsLoaded(false); setPendingOpeningAudio(null);
           stopCapture(); if (recordingRef.current !== "processing") setRecording("idle"); setInterim("");
           if (retries < 5 && ["ACTIVE", "INITIALIZING", "CLOSING"].includes(sessionRef.current?.status ?? "")) { retries++; setConnection("reconnecting");
             errorFn.current(`Mất kết nối. Đang nối lại (${retries}/5).`); timer = setTimeout(() => void connect(), Math.min(1000 * 2 ** retries, 12000)); }
-          else { setConnection("disconnected"); errorFn.current("Không nối lại được. Nhấn đồng bộ để tải nội dung đã lưu."); }
+          else { failConnection("Không nối lại được. Nhấn đồng bộ để tải nội dung đã lưu."); }
         };
         socket.onerror = () => socket.close();
       } catch (cause) {
         if (stopped) return;
-        if (cause instanceof SpeakingV2ApiError && cause.code === "CONTROLLER_CHANGED") { setConnection("disconnected"); errorFn.current(speakingErrorMessage(cause.code)); return; }
+        if (cause instanceof SpeakingV2ApiError && cause.code === "CONTROLLER_CHANGED") { failConnection(speakingErrorMessage(cause.code)); return; }
         retries++; setConnection("reconnecting"); if (retries <= 5) timer = setTimeout(() => void connect(), Math.min(1000 * 2 ** retries, 12000));
-        else { setConnection("disconnected"); errorFn.current("Không kết nối được. Kiểm tra mạng rồi thử đồng bộ."); }
+        else { failConnection("Không kết nối được. Kiểm tra mạng rồi thử đồng bộ."); }
       }
     };
     void connect();
-    return () => { stopped = true; if (timer) clearTimeout(timer); pendingClientId.current = null; pendingStartRequestId.current = null; socketRef.current?.close(); socketRef.current = null; stopCapture(); stopPlayback(); };
-  }, [activeSessionId, activeControllerEpoch, activeWsPath, captureAcceptedTurn, stopCapture, stopPlayback, onTurns, applySession, reconcileActiveTurn]);
+    return () => { stopped = true; requests.abort(); socketSync?.abort(); if (timer) clearTimeout(timer); pendingClientId.current = null; pendingStartRequestId.current = null; socketRef.current?.close(); socketRef.current = null; stopCapture(); stopPlayback(); };
+  }, [activeSessionId, activeControllerEpoch, activeWsPath, captureAcceptedTurn, stopCapture, stopPlayback, playAudio, onTurns, applySession, reconcileActiveTurn]);
 
   const retryFailedTurn = useCallback((turnId: string) => {
     const current = sessionRef.current;
@@ -322,6 +379,6 @@ export function useSpeakingV2Stream(session: SpeakingSession | null, onSession: 
     if (!turn || turn.status.toUpperCase() !== "RECEIVING" || current?.status !== "ACTIVE" || connection !== "connected") return;
     send("CANCEL_TURN", {}, turn.turnId);
   }, [connection, recoverableTurn, send]);
-  return { connection, recording, interim, playing, recoverableTurn, retryableTurnId, retryFailedTurn, discardRecoveredTurn, startTurn, finishTurn, cancelTurn, endSession, stopPlayback,
+  return { connection, synchronized, initializationFailure, recording, interim, playing, recoverableTurn, retryableTurnId, retryFailedTurn, discardRecoveredTurn, startTurn, finishTurn, cancelTurn, endSession, stopPlayback,
     sync: syncNow };
 }
