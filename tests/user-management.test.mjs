@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createServer } from "vite";
 
-const endpoint = "/api/v1/admin/users";
+const endpoint = "/api/v1/management/users";
 let dom;
 let vite;
 let modules;
@@ -53,6 +53,7 @@ test("user management client maps filters, encodes IDs, and disables auth refres
   });
   const client = modules.userManagementService;
   await client.list({ search: " mei ", role: "USER", status: "ACTIVE", sort: "name,asc", page: 1, size: 10 });
+  assert.equal(calls[0].target.pathname, endpoint);
   assert.deepEqual(Object.fromEntries(calls[0].target.searchParams), { search: "mei", role: "USER", status: "ACTIVE", sort: "name,asc", page: "1", size: "10" });
   await assert.rejects(client.create({ name: " Mai ", email: "mai@example.test", initialPassword: "secret" }));
   await assert.rejects(client.update("a /?#", { name: "Mai", expectedName: null, expectedRevision: 3 }));
@@ -124,7 +125,7 @@ test("user management list renders API records and server paging", async t => {
   await act(async () => { saveName.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   assert.match(document.body.textContent, /Tên phải có từ 1 đến 80 ký tự/);
   assert.equal(saveName.disabled, false, "invalid trimmed names must not leave the editor busy");
-  assert.equal(requests.filter(path => path.includes("/api/v1/admin/users/u-1")).length, 1, "invalid names do not send an update");
+  assert.equal(requests.filter(path => path === `${endpoint}/u-1`).length, 1, "invalid names do not send an update");
   await act(async () => {
     Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(nameField, "Mai Updated");
     nameField.dispatchEvent(new dom.window.Event("input", { bubbles: true }));

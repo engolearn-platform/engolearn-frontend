@@ -1,7 +1,7 @@
 import { httpService } from "@shared/services/http.service";
 import type { ApiEnvelope, CreateManagedUser, EditManagedUser, ManagedUser, UserListQuery, UserManagementPage, ManagedStatus, AssignableRole } from "@features/user-management/types/user-management.types";
 
-const endpoint = "/api/v1/admin/users";
+const endpoint = "/api/v1/management/users";
 const itemUrl = (id: string) => `${endpoint}/${encodeURIComponent(id)}`;
 const writeOptions = { skipAuthRefresh: true } as const;
 
