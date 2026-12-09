@@ -1,13 +1,15 @@
 # Topic Learning — bàn giao từ FE sang BE
 
+> Historical handoff (2026-10-27), not the current implementation guide. For current Topic behavior, see the [backend technical documentation](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/README.md) and [learner documentation](../../features/topic/learner/README.md). The schema remains available for consumer tooling; historical assumptions below must not be used as runtime requirements.
+
 Ngày: 2026-10-27. Chặng 1: contract + client, chờ review.
 Đây là contract đích được xây theo scope người dùng duyệt, không phải mô tả BE đã làm xong.
 Schema và tên trường chuẩn ở [api.openapi.yaml](api.openapi.yaml). File đó dùng cú pháp JSON, là một tập con hợp lệ của YAML 1.2, để sinh TypeScript và kiểm tra bằng Node mà không cài thêm thư viện.
 
 ## Phạm vi và nguồn
 
-- Source nghiệp vụ: [module](../../../../engolearn-business-docs-and-tools/docs/usecase_spec/topic-learning/00-module.md), [F01](../../../../engolearn-business-docs-and-tools/docs/usecase_spec/topic-learning/f01-kham-pha-topic/rules.md), [F02](../../../../engolearn-business-docs-and-tools/docs/usecase_spec/topic-learning/f02-hoc-topic-item/rules.md), [F03](../../../../engolearn-business-docs-and-tools/docs/usecase_spec/topic-learning/f03-lam-quiz/rules.md), [F04](../../../../engolearn-business-docs-and-tools/docs/usecase_spec/topic-learning/f04-hoan-thanh-hoc-lai/rules.md).
-- Baseline BE: [contract ngắn](../../../../engolearn-backend/docs/topic/api_contract_short.md), [contract đầy đủ](../../../../engolearn-backend/docs/topic/api_contract.md).
+- Business baseline: approved Topic Learning F01-F04 rules. The original business specification is maintained internally.
+- Historical backend baseline: the former Topic contract files have been superseded. See the current [attempt/quiz](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/topic/quiz-api-handoff.md), [completion](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/topic/completion-api-handoff.md), and [retry/reset](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/topic/retry-api-handoff.md) contracts.
 - Quyết định mới thay mô tả cũ: Khám phá chỉ có topic chưa từng bắt đầu; bắt đầu được ghi nhận khi bấm “Bắt đầu học” và BE lưu thành công tại CONTEXT/0. Không đợi Tiếp tục khỏi Bối cảnh.
 - Scope: F01, học nội dung/audio, hai quiz FILL_BLANK rồi SITUATIONAL_CHOICE, tổng kết, xem lại và làm lại item/topic.
 - Không thêm auth/user collection trong task này; không WORD_ORDER, MATCHING, DICTATION, XP, lưu từ hay báo lỗi.

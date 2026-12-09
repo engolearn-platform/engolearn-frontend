@@ -8,4 +8,4 @@ Assessment status may remain `PENDING` or `FINALIZING` while the page polls. Dur
 
 History is account-owned, scope-filterable, and contains no live socket or microphone controls. Session rows open the result route. The learner can replay authorized opening/turn audio, practice the same immutable scope again, return to the Topic/Item workspace, or soft-delete one or all of their records.
 
-See [result contract](api-contract.md), [runtime flows](runtime-flows.md), and [shared protocol fixture](../../../../docs/system-design/speaking-v2-protocol.fixture.json) for the response shape and expected states.
+See [result contract](api-contract.md), [runtime flows](runtime-flows.md), and [backend API contract](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/speaking-ai/api-contract.md) for response shape and expected states.

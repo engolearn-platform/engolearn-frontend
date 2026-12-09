@@ -2,15 +2,15 @@
 
 Subsequent data rollout: all 30 ACTIVE B1-V2 passages now reference protected
 Cloudinary Media. The 300 legacy Listening snapshots also use their original
-recordings via Media; see the [legacy migration](../../../../../engolearn-backend/docs/technical/learningpath/learning-path-legacy-audio-migration-2026-11-27.md) and the
-[migration record](../../../../../engolearn-backend/docs/technical/learningpath/learning-path-media-migration-2026-11-27.md).
+recordings via Media; see the [legacy migration](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/learningpath/learning-path-legacy-audio-migration-2026-11-27.md) and the
+[migration record](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/learningpath/learning-path-media-migration-2026-11-27.md).
 Earlier step 4/5 scope notes below describe the state when those steps were verified.
 
 Uses the existing DailyAudioPlayer, daily question cards and Narrative design tokens;
 no new Figma screen, shared UI primitive or provider integration is introduced.
 Applies to practice and result routes described in [practice](02-daily-practice-screen.md)
 and [review](03-daily-result-screen.md). Backend contract:
-[snapshot audio and renewal](../../../../../engolearn-backend/docs/technical/learningpath/learning-path-day-practice-api.md#snapshot-audio-and-delivery-renewal).
+[snapshot audio and renewal](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/learningpath/learning-path-day-practice-api.md#snapshot-audio-and-delivery-renewal).
 
 ## Data and requests
 
@@ -102,6 +102,6 @@ the test. Only the matching source passage used the real uploaded Media asset.
 
 Provider and backend authorization evidence, the retained DRAFT/Media IDs and
 remaining rollout work are in the owning backend
-[verification record](../../../../../engolearn-backend/docs/technical/learningpath/learning-path-media-verification.md).
+[verification record](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/learningpath/learning-path-media-verification.md).
 These technical checks do not attest a human editorial/audio-quality review for
 the retained draft and do not migrate existing production snapshots or local audio.

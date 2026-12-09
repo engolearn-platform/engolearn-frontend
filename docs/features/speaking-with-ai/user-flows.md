@@ -21,7 +21,7 @@ Session links carry a validated same-origin `/speaking/history` URL in the resul
 
 History rows distinguish the saved lifecycle state, assessment state, speech duration, and committed exchange count. Topic/Item labels and pinned titles remain available when current Topic access changes. History reads do not request microphone access or open a live socket. New-start denial reasons are localized; an existing explicitly resumable session remains available even when new admission is denied.
 
-The shared extension wire contract and accepted fixture are in [`speaking-access-history.fixture.json`](../../../../docs/system-design/speaking-access-history.fixture.json); the H0 plan and acceptance map are in the [workspace H0 contract](../../../../docs/implementation/speaking-v2-evidence/access-history-h0-contract.md).
+The original extension fixture and H0 acceptance map are maintained outside this repository. See the [FE API contract](api-contract.md) and [Speaking API tests](../../../tests/speaking-api.test.mjs) for the implemented behavior and test prerequisites.
 
 The workspace and result share the feature-owned `ConversationTimeline` presentation. The active workspace keeps its messages in an independent scroll area and pins session controls below it. The saved result timeline remains in normal page flow.
 

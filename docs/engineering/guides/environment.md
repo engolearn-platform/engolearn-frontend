@@ -14,12 +14,12 @@
 
 | Item | Fact | Evidence |
 |---|---|---|
-| `.env.example` | documents `STITCH_API_KEY` for tooling and optional `VITE_API_PROXY_TARGET` for the development API proxy | repo-root `.env.example`; `vite.config.ts` |
+| `.env.example` | documents `STITCH_API_KEY` for tooling and optional `VITE_API_PROXY_TARGET` for the development proxy plus `VITE_WS_BASE_URL` for the public Speaking WebSocket origin | repo-root `.env.example`; `vite.config.ts` |
 | `.env` / `.env.local` | local configuration is gitignored; its presence and contents are machine-specific | `.gitignore` |
 | Learning Path identity | All requests use the authenticated cookie through shared HTTP; `VITE_LEARNING_PATH_USER_ID` is obsolete and can be removed from existing local files | `src/features/learning-path/services/learningPath.service.ts` |
 | Secrets in `src/` | none found (no key material in source) | verified search; keep it that way (`C-15`) |
-| Stitch key file | `.opencode/.stitch-key` exists and is gitignored | `.gitignore:28` |
-| API routing | Vite dev proxy forwards `/api` to `VITE_API_PROXY_TARGET`, defaulting to `http://localhost:8080`; production routing remains deployment-specific | `vite.config.ts`; [api-integration.md](api-integration.md) §6 |
+| Stitch key file | `.opencode/.stitch-key` is the configured local key path and is gitignored | `.gitignore:28` |
+| API routing | Vite dev proxy forwards `/api` and `/ws` to `VITE_API_PROXY_TARGET`, defaulting to `http://localhost:8080`; production routing remains deployment-specific | `vite.config.ts`; [api-integration.md](api-integration.md) §6 |
 | Shared HTTP base URL | Same browser origin; session cookies and bounded refresh are handled by the shared client | [http-service.md](http-service.md) |
 
 ## 2. Rules (`C-15`)
@@ -37,17 +37,15 @@ through shared HTTP. Development uses the Vite proxy; sign in with a real backen
 No Learning Path user-ID environment setting is required. Backend ownership and session
 checks remain authoritative. See [api-integration.md](api-integration.md) §3 and §6–7 and
 [HTTP authentication](http-service.md). Production must route `/api` to the backend; a
-cross-origin deployment requires an explicit cookie/CORS design.
+cross-origin deployment requires an explicit cookie/CORS design. For production Speaking, configure the public build-time `VITE_WS_BASE_URL` when a same-origin WebSocket proxy is unavailable; REST and SSE routing stay unchanged. See the [README deployment section](../../../README.md#deployment).
 
 ## 4. UNKNOWN — MCP header delivery: file vs env (pending `D10`)
 
-Three EXISTING mechanisms coexist; **which is authoritative is UNKNOWN pending the owner decision
-`D10`** (PROPOSED — not settled):
+Historically, three mechanisms were recorded; **the tooling decision `D10` remains pending** (PROPOSED — not settled):
 
 1. File reference: `engolearn-frontend/.opencode/opencode.json` → `headers["X-Goog-Api-Key"]:
    "{file:.stitch-key}"` (points at the gitignored `.opencode/.stitch-key`).
-2. Literal value: repo-root `.opencode/opencode.json` carries the header inline (EXISTS — value
-   deliberately not reproduced here).
+2. Historical inline header: no inline key is present in the current tracked configuration; the header uses a file reference.
 3. Environment: `.env` / `.env.example` define `STITCH_API_KEY`, but **no consumer of
    `STITCH_API_KEY` was found in the frontend** (nothing reads it at build/runtime — linkage
    UNKNOWN).

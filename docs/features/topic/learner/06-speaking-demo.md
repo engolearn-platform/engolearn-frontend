@@ -6,4 +6,4 @@ These routes require authentication. Speaking creation is explicit and requests 
 
 Topic managers configure optional topic/item Speaking profiles at `/admin/topics/{topicId}/speaking-profile` and `/admin/topics/{topicId}/items/{itemId}/speaking-profile`. The editor uses Topic's profile API, revision conflict reload, Content Manager route/control guards, enabled-only validation, and resource IDs returned by the server.
 
-See [Speaking V2 user flows](../../speaking-with-ai/user-flows.md), [module map](../../speaking-with-ai/module-map.md), and the accepted [shared contract](../../../../../docs/system-design/speaking-v2-contract.md).
+See [Speaking V2 user flows](../../speaking-with-ai/user-flows.md), [module map](../../speaking-with-ai/module-map.md), and the [FE API contract](../../speaking-with-ai/api-contract.md).

@@ -1,5 +1,7 @@
 # Subscription learner UI handoff and implementation notes
 
+> Historical implementation handoff (October-November 2026). Dated scope statements and verification evidence below are retained for traceability, not as a current capability list. See [dynamic subscription products](../features/subscription/dynamic-products.md) and the [backend subscription entry](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/subscription/README.md) for current contracts.
+
 ## Learner layout update, 2026-11-07
 
 Plan cards use short 4–6-word descriptions, price, action, then benefit names with API quota values. Descriptions below individual benefits are omitted. The shared monthly/annual selector stays outside cards; Free always reads “0đ / tháng”. The auto-fit grid adapts to available width and plan count. Gói học, Hạn mức sử dụng and Lịch sử mua hàng are independent entries in desktop/mobile navigation, with the plan link matching its own route exactly. Existing purchase, Trial, history and VNPay routes remain available.
@@ -10,10 +12,10 @@ Updated: 2026-10-29. Scope: M1 + M2 user screens with real API integration; M4 i
 
 ## Sources of truth
 
-1. Business rules in the sibling engolearn-business-docs-and-tools repository: Subscription module/F1/F2/F4 and Speaking/Proficiency rules. Images never establish prices, quotas, CEFR/resource access or promised features.
+1. Approved internal business rules for Subscription F1/F2/F4 and Speaking/Proficiency. Images never establish prices, quotas, CEFR/resource access or promised features.
 2. Backend docs/technical/subscription-quota/quota-api.openapi.yaml is the IMPLEMENTATION_CONTRACT for three reads and Trial POST. Technical design/ADR preserve ownership and accepted event-delivery limits.
 3. FE docs/architecture/project-structure.md, docs/design-system/* and .opencode/skills/frontend-ui/SKILL.md define placement/reuse/tokens. No new library or feature-to-feature import was introduced.
-4. Image references in D:/university/4/hk1/www/project/screen/subscription guide composition only. Retain the correction registry below for future redesign/Admin work.
+4. Historical design image references guide composition only; they are not bundled with this repository. Retain the correction registry below for future redesign/Admin work.
 
 ## Implemented routes and code ownership
 

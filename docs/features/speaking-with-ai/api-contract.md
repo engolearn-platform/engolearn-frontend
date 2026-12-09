@@ -1,6 +1,6 @@
 # Speaking V2 FE–BE API contract
 
-The accepted [shared contract](../../../../docs/system-design/speaking-v2-contract.md) is the wire-level authority. This page summarizes how the frontend uses it. Successful REST responses are unwrapped from `{data: ...}` by the shared HTTP client. Requests use the existing same-origin cookie authentication; the browser never places a bearer token in a WebSocket URL.
+This page summarizes the frontend wire behavior; see the [backend API contract](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/speaking-ai/api-contract.md) and the implementation for the corresponding server behavior. Successful REST responses are unwrapped from `{data: ...}` by the shared HTTP client. Requests use the existing same-origin cookie authentication; the browser never places a bearer token in a WebSocket URL.
 
 ## REST client
 
@@ -32,7 +32,7 @@ The V2 hook connects to the relative `wsPath` with a one-time ticket from `INITI
 
 The existing `public/speaking-pcm-worklet.js` resamples mono audio to 16 kHz PCM16. `speaking-audio-frame.ts` adds and validates the 28-byte `SPK2` binary header, turn UUID, direction, chunk index, reserved bytes, payload size and even upload length. Assistant WAV chunks are played only after a complete `TTS_COMPLETED` message with matching byte length; failed or incomplete audio falls back to text.
 
-The access/history extension wire fixtures are in [`speaking-access-history.fixture.json`](../../../../docs/system-design/speaking-access-history.fixture.json). The approved constraints and traceability are in the [H0 implementation contract](../../../../docs/implementation/speaking-v2-evidence/access-history-h0-contract.md).
+The access/history extension fixtures and original H0 acceptance record are workspace-only artifacts, not files in this public repository. See [Speaking API tests](../../../tests/speaking-api.test.mjs) for the fixture dependency and the History section of the [backend API contract](https://github.com/engolearn-platform/engolearn-backend/blob/main/docs/technical/speaking-ai/api-contract.md) for the documented runtime behavior.
 
 ## Topic authoring
 
