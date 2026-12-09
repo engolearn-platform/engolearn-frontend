@@ -5,7 +5,6 @@ import LearningBottomNav from "./components/LearningBottomNav";
 import LearningSidebar from "./components/LearningSidebar";
 import LearningTopBar from "./components/LearningTopBar";
 import TopicCefrProvider from "./components/TopicCefrProvider";
-import { useTopicCefrBridge } from "./components/topicCefrBridge";
 
 function LearningContent() {
   const auth = useAuth();
@@ -13,7 +12,6 @@ function LearningContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
-  const { level } = useTopicCefrBridge();
 
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
@@ -33,7 +31,6 @@ function LearningContent() {
       <LearningSidebar isAuthenticated={auth.isAuthenticated} />
       <div className="flex min-w-0 flex-1 flex-col">
         <LearningTopBar
-          cefr={level}
           onMenuOpen={() => setMobileMenuOpen(true)}
           menuButtonRef={menuButtonRef}
         />

@@ -22,13 +22,13 @@ interface LearningNavContentProps {
   showAccount?: boolean;
 }
 
-function navClass(active: boolean, compact: boolean) {
+function navClass(active: boolean, compact: boolean, leaf = false) {
   return cn(
-    "flex min-h-11 items-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-    compact ? "h-11 w-full justify-center px-0" : "gap-3 px-3",
+    "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-primary",
+    compact ? "h-11 w-full justify-center px-0" : leaf ? "min-h-9 gap-2 px-2" : "min-h-11 gap-2.5 px-3",
     active
-      ? "bg-learning-nav-active font-semibold text-primary ring-1 ring-learning-nav-border"
-      : "text-on-surface-variant hover:bg-surface-container-high",
+      ? "bg-learning-mint font-semibold text-primary"
+      : "text-on-surface-variant hover:bg-surface-container-low",
   );
 }
 
@@ -97,35 +97,19 @@ function ItemLink({
   compact,
   pathname,
   onNavigate,
+  leaf = false,
 }: {
   item: LearningNavLink;
   compact: boolean;
   pathname: string;
   onNavigate?: () => void;
+  leaf?: boolean;
 }) {
   const Icon = item.icon;
-  const unavailableLabel = `${item.label} — Chưa khả dụng`;
   const active = isLearningLinkActive(item, pathname);
   const current = isLearningLinkCurrent(item, pathname);
 
-  if (item.disabled || !item.to) {
-    const disabled = (
-      <span
-        role="link"
-        tabIndex={0}
-        aria-label={unavailableLabel}
-        aria-disabled="true"
-        className={cn(
-          "flex min-h-11 cursor-not-allowed items-center rounded-xl text-sm text-on-surface-variant/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-          compact ? "size-11 justify-center px-0" : "gap-3 px-3",
-        )}
-      >
-        <Icon className="size-5 shrink-0" aria-hidden="true" />
-        {!compact && <><span className="min-w-0 flex-1">{item.label}</span><span className="shrink-0 text-xs">Chưa khả dụng</span></>}
-      </span>
-    );
-    return compact ? <CompactTooltip label={unavailableLabel}>{disabled}</CompactTooltip> : disabled;
-  }
+  if (item.disabled || !item.to) return null;
 
   const link = (
     <Link
@@ -133,9 +117,9 @@ function ItemLink({
       onClick={onNavigate}
       aria-current={current ? "page" : undefined}
       aria-label={compact ? item.label : undefined}
-      className={navClass(active, compact)}
+      className={navClass(active, compact, leaf)}
     >
-      <Icon className="size-5 shrink-0" aria-hidden="true" />
+      {!leaf && <Icon className="size-5 shrink-0" aria-hidden="true" />}
       {!compact && <span className="min-w-0 truncate">{item.label}</span>}
     </Link>
   );
@@ -286,7 +270,7 @@ function CompactSubmenu({
           id={panelId}
           ref={panelRef}
           aria-label={submenu.label}
-          className="fixed z-[90] w-64 overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-2 shadow-xl"
+          className="fixed z-[90] w-64 overflow-y-auto rounded-xl border border-app-shell-divider bg-surface-container-lowest p-2 shadow-xl"
           onKeyDown={handlePanelKeyDown}
           style={{
             left: position.left,
@@ -312,7 +296,7 @@ function CompactSubmenu({
               to={ROUTES.LOGIN}
               state={routeBackTo(pathname, search, hash)}
               onClick={() => { setOpen(false); onNavigate?.(); }}
-              className="mt-2 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="mt-2 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary/90 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
               <LogIn className="size-4" aria-hidden="true" />
               Đăng nhập
@@ -347,8 +331,8 @@ function SectionContent({
   onNavigate?: () => void;
 }) {
   return (
-    <section aria-label={section.label} className={compact ? "space-y-2 border-t border-outline-variant pt-2 first:border-0 first:pt-0" : "space-y-1"}>
-      {!compact && <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">{section.label}</h2>}
+    <section aria-label={section.label || "Trang chủ"} className={compact ? "space-y-0.5 border-t border-app-shell-divider pt-3 first:border-0 first:pt-0" : "space-y-0.5"}>
+      {!compact && section.label && <h2 className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wide text-on-surface-variant/80">{section.label}</h2>}
       {section.entries.map((entry) => {
         if (entry.kind === "link") {
           return (
@@ -390,8 +374,8 @@ function SectionContent({
               aria-controls={`submenu-${submenu.id}`}
               onClick={() => onToggleSubmenu(submenu.id)}
               className={cn(
-                "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                active ? "text-primary" : "text-on-surface-variant hover:bg-surface-container-high",
+                "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-primary",
+                active ? "font-semibold text-primary" : "text-on-surface-variant hover:bg-surface-container-low",
               )}
             >
               <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -399,12 +383,13 @@ function SectionContent({
               {expanded ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
             </button>
             {expanded && (
-              <div id={`submenu-${submenu.id}`} className="ml-3 mt-1 space-y-1 border-l border-learning-nav-border pl-3">
+              <div id={`submenu-${submenu.id}`} className="ml-5 mt-1 space-y-0.5 border-l border-app-shell-divider pl-2">
                 {visibleItems.map((item) => (
                   <ItemLink
                     key={item.id}
                     item={item}
                     compact={false}
+                    leaf
                     pathname={pathname}
                     onNavigate={onNavigate}
                   />
@@ -459,11 +444,11 @@ export default function LearningNavContent({
       <nav
         aria-label="Điều hướng chính"
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto",
-          compact ? "space-y-2 py-4 [scrollbar-gutter:stable_both-edges]" : "space-y-5 px-4 py-4",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--color-app-shell-divider)_transparent]",
+          compact ? "space-y-4 px-3 py-4" : "space-y-5 px-3 py-4",
         )}
       >
-        {LEARNING_NAV_SECTIONS.map((section) => (
+        {LEARNING_NAV_SECTIONS.filter((section) => section.id !== "account").map((section) => (
           <SectionContent
             key={section.id}
             section={section}
@@ -480,7 +465,7 @@ export default function LearningNavContent({
       </nav>
 
       {showAccount && (
-        <div className={cn("border-t border-outline-variant", compact ? "p-2" : "p-4")}>
+        <div className={cn("border-t border-app-shell-divider", compact ? "p-2" : "p-4")}>
           {compact ? (
             <CompactTooltip label={isAuthenticated ? "Tài khoản" : "Đăng nhập"}>
               <Link
@@ -500,20 +485,20 @@ export default function LearningNavContent({
               to={PROFILE_NAV_ITEM.to!}
               onClick={onNavigate}
               aria-current={location.pathname === ROUTES.PROFILE ? "page" : undefined}
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface-variant hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-primary"
             >
               <UserRound className="size-5" aria-hidden="true" />
               {PROFILE_NAV_ITEM.label}
             </Link>
           ) : (
-            <div className="rounded-xl border border-outline-variant bg-surface p-3">
+            <div className="rounded-xl border border-app-shell-divider bg-surface p-3">
               <p className="text-sm font-semibold text-on-surface">Bắt đầu học cùng EngoLearn</p>
               <p className="mt-1 text-xs leading-5 text-on-surface-variant">Đăng nhập để theo dõi tiến độ của bạn.</p>
               <Link
                 to={ROUTES.LOGIN}
                 state={routeBackTo(location.pathname, location.search, location.hash)}
                 onClick={onNavigate}
-                className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary/90 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-primary"
               >
                 <LogIn className="size-4" aria-hidden="true" />
                 Đăng nhập
