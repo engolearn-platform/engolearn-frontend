@@ -23,7 +23,7 @@ EngoLearn is an English learning platform designed for Vietnamese learners. It b
 
 This repository contains the learner experience and the management console for authorized staff. Learners can explore content aligned with their proficiency, build a learning routine, review their progress, and interact with Engo, the AI learning companion.
 
-**Quick navigation:** [Key features](#key-features) · [Architecture](#frontend-architecture) · [Design system](#design-system) · [Technology stack](#technology-stack) · [Getting started](#getting-started) · [Development](#development--verification) · [Deployment](#deployment) · [Documentation](#documentation)
+**Quick navigation:** [Key features](#key-features) · [Showcase](#product-showcase) · [Architecture](#frontend-architecture) · [Design system](#design-system) · [Technology stack](#technology-stack) · [Getting started](#getting-started) · [Development](#development--verification) · [Deployment](#deployment) · [Documentation](#documentation)
 
 ## Key Features
 
@@ -36,6 +36,31 @@ This repository contains the learner experience and the management console for a
 | **Proficiency assessment** | Take placement and periodic assessments, review results, and identify areas for improvement. |
 | **Progress & subscription** | Review learning progress, manage the learner profile, and access trial or paid subscription benefits. |
 | **Management console** | Manage learning content, assessment resources, users, and subscription policies through role-authorized interfaces. |
+
+## Product Showcase
+
+Screenshots of EngoLearn running locally with the real backend and synthetic learner data. The application interface is in Vietnamese. Select an image to view the full-size screenshot.
+
+### Public landing page
+
+[![EngoLearn landing page with CEFR learning journey and entry points](docs/assets/showcase/landing.png)](docs/assets/showcase/landing.png)
+
+### Learner dashboard
+
+[![Learner dashboard showing progress, assessment scores and the active learning path](docs/assets/showcase/dashboard.png)](docs/assets/showcase/dashboard.png)
+
+### Learning and practice
+
+<table>
+  <tr>
+    <td width="50%"><strong>Topic Learning</strong><br/>Scenario-based lessons, vocabulary, expressions and completion progress.</td>
+    <td width="50%"><strong>Learning Path</strong><br/>Personalized micro-skill practice, active progress and previous paths.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/assets/showcase/topic-learning.png"><img src="docs/assets/showcase/topic-learning.png" alt="Topic detail with lesson completion and progress" width="100%" /></a></td>
+    <td><a href="docs/assets/showcase/learning-paths.png"><img src="docs/assets/showcase/learning-paths.png" alt="Learning path list showing active practice and history" width="100%" /></a></td>
+  </tr>
+</table>
 
 ## Frontend Architecture
 
