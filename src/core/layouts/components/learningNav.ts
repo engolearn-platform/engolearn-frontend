@@ -8,8 +8,6 @@ import {
   GraduationCap,
   Home,
   Mic,
-  RotateCcw,
-  Search,
   ShoppingBag,
   Target,
   UserRound,
@@ -66,7 +64,7 @@ const TOPIC_SUBMENU: LearningNavSubmenu = {
   ],
 };
 
-const BENEFITS_SUBMENU: LearningNavSubmenu = {
+export const BENEFITS_SUBMENU: LearningNavSubmenu = {
   id: "account-benefits",
   label: "Tài khoản & quyền lợi",
   icon: CreditCard,
@@ -102,7 +100,7 @@ const BENEFITS_SUBMENU: LearningNavSubmenu = {
 export const LEARNING_NAV_SECTIONS: readonly LearningNavSection[] = [
   {
     id: "overview",
-    label: "Tổng quan",
+    label: "",
     entries: [
       {
         kind: "link",
@@ -124,31 +122,12 @@ export const LEARNING_NAV_SECTIONS: readonly LearningNavSection[] = [
           to: ROUTES.GRAMMAR,
         },
       },
-      {
-        kind: "link",
-        item: {
-          id: "dictionary",
-          label: "Tra từ",
-          icon: Search,
-          disabled: true,
-        },
-      },
     ],
   },
   {
     id: "practice",
-    label: "Luyện tập & đánh giá",
+    label: "Luyện tập",
     entries: [
-      {
-        kind: "link",
-        item: {
-          id: "placement",
-          label: "Kiểm tra đầu vào",
-          icon: GraduationCap,
-          to: PUBLIC_PATHS.PLACEMENT,
-          patterns: [PUBLIC_PATHS.PLACEMENT, `${PUBLIC_PATHS.PLACEMENT}/*`],
-        },
-      },
       {
         kind: "link",
         item: {
@@ -173,6 +152,22 @@ export const LEARNING_NAV_SECTIONS: readonly LearningNavSection[] = [
           to: ROUTES.SPEAKING_HISTORY,
         },
       },
+    ],
+  },
+  {
+    id: "assessment",
+    label: "Đánh giá",
+    entries: [
+      {
+        kind: "link",
+        item: {
+          id: "placement",
+          label: "Kiểm tra đầu vào",
+          icon: GraduationCap,
+          to: PUBLIC_PATHS.PLACEMENT,
+          patterns: [PUBLIC_PATHS.PLACEMENT, `${PUBLIC_PATHS.PLACEMENT}/*`],
+        },
+      },
       {
         kind: "link",
         item: {
@@ -181,15 +176,6 @@ export const LEARNING_NAV_SECTIONS: readonly LearningNavSection[] = [
           icon: ClipboardList,
           to: "/assessment",
           patterns: ["/assessment", "/assessment/*"],
-        },
-      },
-      {
-        kind: "link",
-        item: {
-          id: "review",
-          label: "Ôn tập",
-          icon: RotateCcw,
-          disabled: true,
         },
       },
     ],

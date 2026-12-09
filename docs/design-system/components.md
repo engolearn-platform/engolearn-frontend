@@ -43,3 +43,15 @@ Use for:
 - vocabulary
 - grammar
 - exercise prompts
+
+## Learner App Shell — V1 (2026-12-09)
+
+The shared LearningLayout uses a 256px expanded / 72px compact desktop sidebar and a 64px top bar. Below 768px, the existing accessible dialog becomes the navigation drawer. The approved App Shell V1 prototype is the visual reference; keep the existing Hanken Grotesk and EngoLearn tokens.
+
+- Home is standalone; visible groups are Learning, Practice and Assessment. Unavailable dictionary/review entries are hidden. Existing route matching, topic submenu, keyboard-accessible compact flyout and stored compact preference remain intact.
+- App Shell separators use the dedicated app-shell-divider (#E6EBED) token; navigation hover uses surface-container-low, with a thin primary focus-visible outline for keyboard navigation. Global card borders remain unchanged.
+- Active navigation uses learning-mint and primary without a ring. Top bar shows the page label or submenu breadcrumb; no greeting or CEFR badge. CEFR provider remains available to learning content.
+- Account trigger shows initials and the profile display name when available (email-prefix fallback; AuthUser has no display-name field). Full email, profile, existing role-gated management link, subscription, usage, purchase history and logout stay in the account dropdown. No route, authorization or API changes.
+- Dashboard content, standalone learning/attempt flows, management layout, public navigation and Companion are out of scope.
+
+Verify expanded/compact geometry, submenu/route selection, dropdown and mobile drawer against the real FE/BE, plus build and lint.

@@ -16,6 +16,7 @@ colors:
   learning-note: "#fff0b8" # Existing learning tips and part-of-speech badges
   learning-note-ink: "#544600"
   learning-outline: "#e2e8ea" # Learning card and nested example borders
+  app-shell-divider: "#e6ebed" # Learner shell separators only
   learning-nav-active: "#f5fefe" # Actual active learning category
   learning-nav-border: "#c4dfdf" # Active category frame/dividers
 
