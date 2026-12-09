@@ -1,52 +1,145 @@
-# Engo Learn Frontend
+<div align="center">
+  <img src="https://raw.githubusercontent.com/engolearn-platform/.github/main/profile/assets/engolearn-mark.png" alt="EngoLearn brand mark" width="88" />
+  <h1>EngoLearn Frontend</h1>
+  <p><strong>A connected learning experience, powered by AI.</strong></p>
+  <p>
+    <img alt="React 19" src="https://img.shields.io/badge/React-19-006565?style=flat-square" />
+    <img alt="TypeScript 5.8" src="https://img.shields.io/badge/TypeScript-5.8-006565?style=flat-square" />
+    <img alt="Vite 6" src="https://img.shields.io/badge/Vite-6-006565?style=flat-square" />
+    <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind%20CSS-4-006565?style=flat-square" />
+  </p>
+  <p>
+    <a href="https://engolearn.vercel.app/"><strong>Live demo</strong></a> &nbsp;·&nbsp;
+    <a href="https://github.com/engolearn-platform/engolearn-backend">Backend</a> &nbsp;·&nbsp;
+    <a href="https://github.com/engolearn-platform">Organization</a>
+  </p>
+</div>
 
-Engo Learn is an English-learning platform for Vietnamese learners. This repository contains the web application for learners and the management console for authorized staff. It integrates with the [Engo Learn Backend](https://github.com/engolearn-platform/engolearn-backend) for authentication, learning content, assessments, AI speaking sessions and management operations.
+---
 
-## Tech stack
+## Overview
+
+EngoLearn is an English learning platform designed for Vietnamese learners. It brings structured lessons, daily practice, proficiency assessment, and AI-assisted learning together in a single web application.
+
+This repository contains the learner experience and the management console for authorized staff. Learners can explore content aligned with their proficiency, build a learning routine, review their progress, and interact with Engo, the AI learning companion.
+
+**Quick navigation:** [Key features](#key-features) · [Architecture](#frontend-architecture) · [Design system](#design-system) · [Technology stack](#technology-stack) · [Getting started](#getting-started) · [Development](#development--verification) · [Deployment](#deployment) · [Documentation](#documentation)
+
+## Key Features
+
+| Experience | What it offers |
+| --- | --- |
+| **Structured learning** | Explore topics, learn vocabulary and useful expressions, follow a grammar roadmap, and reinforce knowledge through exercises. |
+| **Personalized learning paths** | Follow a structured learning plan with daily practice, progress tracking, and results. |
+| **AI speaking practice** | Practice spoken conversations with AI through microphone input and audio responses, then review available speech and language feedback. |
+| **AI learning companion** | Chat with Engo in a movable panel or expanded workspace, attach supported Topic lesson context, and manage remembered learning preferences. |
+| **Proficiency assessment** | Take placement and periodic assessments, review results, and identify areas for improvement. |
+| **Progress & subscription** | Review learning progress, manage the learner profile, and access trial or paid subscription benefits. |
+| **Management console** | Manage learning content, assessment resources, users, and subscription policies through role-authorized interfaces. |
+
+## Frontend Architecture
+
+The application uses a **feature-first architecture**, organizing capabilities by business domain rather than user role. Learner and management interfaces can share domain types and services while keeping their views separate.
+
+```mermaid
+flowchart TB
+    Shell["Application entry & routing"]
+    subgraph Features["Business-domain features"]
+        direction LR
+        Learn["Topic · Grammar · Learning Path"]
+        Assess["Placement · Assessment"]
+        AI["Companion · Speaking"]
+        Platform["Auth · Subscription · Management"]
+    end
+    Core["Core · Layouts & UI primitives"]
+    Shared["Shared · Hooks, HTTP & utilities"]
+    Backend["EngoLearn Backend"]
+    Shell --> Features
+    Features --> Core
+    Features --> Shared
+    Shared -->|"REST API"| Backend
+    AI -->|"SSE / WebSocket"| Backend
+    classDef brand fill:#006565,stroke:#006565,color:#ffffff
+    classDef surface fill:#f5fefe,stroke:#b8dfdb,color:#006565
+    class Shell,Backend brand
+    class Learn,Assess,AI,Platform,Core,Shared surface
+```
+
+```text
+src/
+├── core/       # Application layouts, global styles and UI primitives
+├── shared/     # Feature-neutral components, hooks, services and utilities
+├── features/   # Business-domain capabilities and views
+├── router.tsx  # Central route aggregation
+└── main.tsx    # Application entry point and providers
+```
+
+The diagram summarizes responsibilities and communication paths, rather than every import dependency.
+
+Features own their components, hooks, services and types. Cross-feature collaboration uses published capability contracts; reusable infrastructure belongs in `shared/` or `core/`. Backend authorization remains authoritative even when routes and navigation are role-aware.
+
+See the [project structure guide](docs/architecture/project-structure.md) and [authorization policy](docs/architecture/security-authorization.md) for the complete rules.
+
+## Design System
+
+EngoLearn uses **EngoLearn Narrative**, a modern minimalist design language that emphasizes clarity, readability, whitespace, and a focused learning experience.
+
+| Primary | Learning mint | Surface | Secondary accent |
+| :---: | :---: | :---: | :---: |
+| ![Primary teal](https://img.shields.io/badge/Primary-006565?style=flat-square) | ![Learning mint](https://img.shields.io/badge/Mint-ddf5f4?style=flat-square) | ![Surface](https://img.shields.io/badge/Surface-f7f9fb?style=flat-square) | ![Secondary accent](https://img.shields.io/badge/Accent-fcd400?style=flat-square) |
+| `#006565` | `#ddf5f4` | `#f7f9fb` | `#fcd400` |
+
+- **Typography:** Hanken Grotesk, with readable body text and appropriate line height for Vietnamese diacritics.
+- **Layout:** mobile-first design principles, consistent spacing, and reusable layout patterns.
+- **Components:** shared UI primitives and semantic tokens for consistent controls, cards, feedback, and navigation.
+
+References: [Design principles](docs/design-system/principles.md) · [Design tokens](docs/design-system/tokens.yaml) · [Components](docs/design-system/components.md) · [Patterns](docs/design-system/patterns.md)
+
+## Technology Stack
 
 | Area | Technology |
 | --- | --- |
-| UI | React 19, TypeScript 5.8 |
-| Development and build | Vite 6 |
-| Routing | React Router 7 (`react-router`) |
-| Styling and UI primitives | Tailwind CSS 4, shadcn/ui, Radix UI, Lucide |
-| Testing | Node.js test runner, jsdom |
-| Integration | REST API, cookie-based authentication, WebSocket |
+| Application | React 19, TypeScript 5.8 |
+| Routing | React Router 7 |
+| Build & development | Vite 6, npm |
+| Styling & UI | Tailwind CSS 4, shadcn/ui, Radix UI, Lucide |
+| Backend integration | REST, cookie-based authentication, SSE, WebSocket |
+| Verification | TypeScript, ESLint, Node.js test runner, jsdom |
+| Hosting | Vercel |
 
-## Getting started
+## Getting Started
 
 ### Prerequisites
 
-- Git, Node.js 22.18+ (recommended within the Node 22 release line) and npm.
-- A running Engo Learn Backend instance. Follow the backend repository's setup instructions, including its required services and database configuration.
-- A valid backend account for authenticated features and the appropriate role for management features.
-- A browser with microphone permission for voice-based Speaking practice.
+- Git, Node.js 22.18+ (Node 22 recommended), and npm.
+- A running [EngoLearn Backend](https://github.com/engolearn-platform/engolearn-backend), with the required services and sample data configured.
+- A valid backend account for protected features; management access requires the appropriate role.
+- Browser microphone permission for AI speaking practice.
 
 ### 1. Clone and install
 
 ```bash
-git clone --branch dev https://github.com/engolearn-platform/engolearn-frontend.git
+git clone https://github.com/engolearn-platform/engolearn-frontend.git
 cd engolearn-frontend
 npm ci
 ```
 
 ### 2. Configure the environment
 
-Create a `.env` file in the repository root (next to `package.json` and `vite.config.ts`):
+Create a `.env` file in the repository root, using [`.env.example`](.env.example) as a reference.
 
 ```dotenv
 VITE_API_PROXY_TARGET=http://localhost:8080
 ```
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `VITE_API_PROXY_TARGET` | `http://localhost:8080` | Backend HTTP(S) origin used by the Vite development proxy for both REST API and WebSocket traffic. |
+| Variable | Default / behavior |
+| --- | --- |
+| `VITE_API_PROXY_TARGET` | Defaults to `http://localhost:8080`. Vite forwards local `/api` and `/ws` requests to this backend origin. |
+| `VITE_WS_BASE_URL` | Optional public WebSocket origin for Speaking. Leave unset for normal local development. |
 
-This is the only environment setting needed for the standard local application setup. The default is used when the variable is omitted. Change the origin if the backend runs on another reachable host or port. Do not append `/api` or `/ws` to the target.
+Use an origin without an `/api` or `/ws` suffix. Restart Vite after changing environment variables.
 
-Use the same target for all business modules, including Speaking. Start with no separate WebSocket origin override so that both transports use the development proxy.
-
-Restart the development server after changing `.env`. Local `.env` and `.env.local` files are ignored by Git. Never put backend credentials, provider keys, passwords or tokens in frontend `VITE_*` variables; they may be exposed to the browser.
+Do not put provider credentials, passwords, or signing keys in frontend `VITE_*` variables: these can be exposed in the client bundle.
 
 ### 3. Start the application
 
@@ -56,124 +149,62 @@ With the backend running:
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The port is strict: if port 3000 is occupied, stop the conflicting process before starting Vite.
+Open [http://localhost:3000](http://localhost:3000). The dev server uses a strict port; ensure port 3000 is available.
 
-## Backend integration
-
-The application uses same-origin requests for local development. Vite forwards both traffic types to the configured backend origin:
-
-```text
-Browser (http://localhost:3000)
-  |-- REST API   /api/... ---------+
-  |-- WebSocket /ws/... -----------+
-                                   |
-                               Vite proxy
-                                   |
-                            VITE_API_PROXY_TARGET
-                                   |
-                      Engo Learn Backend (:8080 by default)
-```
-
-- REST requests use the shared HTTP service and relative API paths. Authentication and session refresh are handled through the shared cookie-based session.
-- Speaking establishes a ticket-based WebSocket connection using the backend-provided relative socket path. By default, its origin follows the browser (`ws://` on HTTP, `wss://` on HTTPS).
-- Backend authorization is authoritative. Frontend route guards and role-dependent UI are not substitutes for server-side authorization.
-- If requests fail, check that the backend is running, the configured origin is reachable, the user session is valid and the proxy can forward the relevant path. For voice practice, also check browser microphone permissions.
-
-See [API integration](docs/engineering/guides/api-integration.md), [HTTP service](docs/engineering/guides/http-service.md) and [Speaking with AI](docs/features/speaking-with-ai/README.md).
-
-## Business modules
-
-Features are organized by business domain rather than by user role.
-
-| Module | Responsibility |
-| --- | --- |
-| `landing-page` | Public entry and learning resource navigation |
-| `auth` | Authentication, session and authorization capabilities |
-| `placement` | Learner placement and placement management |
-| `topic` | Topic catalog, learning resources, practice and content management |
-| `grammar` | Grammar learning and content management |
-| `learning-path` | Learning paths, practice and learning path management |
-| `assessment` | Periodic learner assessments and assessment management |
-| `speaking` | AI speaking sessions, voice interaction and assessment presentation |
-| `companion` | Learning companion capabilities |
-| `subscription` | Learner subscriptions and subscription management |
-| `user-management` | User administration |
-| `management-dashboard` | Management dashboard |
-
-Legacy `Post` and `Product` examples remain in the source tree but are not templates for new business modules.
-
-## Project architecture
-
-```text
-src/
-├── core/                # App-wide layouts, global styles, UI primitives
-├── shared/              # Feature-neutral components, hooks, HTTP and utilities
-├── features/            # Business-domain modules
-│   ├── auth/
-│   ├── topic/
-│   ├── speaking/
-│   └── ...
-├── router.tsx           # Central route aggregation
-└── main.tsx             # Application entry point
-```
-
-A feature uses the folders it needs: `components/`, `hooks/`, `services/`, `types/`, `views/`, optional `contract/` and `routes.ts`. Learning and management surfaces may be separated within components and views while sharing the domain's types and services.
-
-- Keep domain-specific capabilities in their owning feature. Cross-feature imports are permitted only through the provider's published `contract/index.ts`; avoid importing another feature's internals or creating dependency cycles.
-- Use `shared/` only for genuinely feature-neutral functionality and `core/` for app-wide infrastructure.
-- Register feature route groups in `src/router.tsx` and follow the authorization policy for protected routes and role-dependent UI.
-- Follow the design system and reuse existing UI primitives.
-
-| Alias | Path |
-| --- | --- |
-| `@/` | `src/` |
-| `@features/` | `src/features/` |
-| `@shared/` | `src/shared/` |
-
-The [project structure guide](docs/architecture/project-structure.md) is the architectural source of truth and takes precedence over this summary.
-
-## Development and verification
+## Development & Verification
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and build production assets into `dist/` |
-| `npm run lint` | Run ESLint |
-| `npm run preview` | Preview the production build locally |
-| `npm run test:auth` | Authentication and role policy tests |
-| `npm run test:speaking` | Speaking protocol, API, socket URL and UI tests |
-| `npm run test:topic` | Topic API, catalog, lesson and audio tests |
-| `npm run test:topic-api` | Topic API boundary and generated type checks |
-| `npm run test:topic-management-read` | Topic management read tests |
-| `npm run topic:types` | Generate Topic API types |
-| `npm run topic:types:check` | Check generated Topic API types for drift |
-| `npm run test:learning-path-passages` | Learning path passage management tests |
-| `npm run test:management-dashboard` | Management dashboard service tests |
-| `npm run test:home-live` | Live learner home summary verification (requires backend setup) |
+| `npm run dev` | Start the development server. |
+| `npm run build` | Type-check and build production assets into `dist/`. |
+| `npm run lint` | Run ESLint. |
+| `npm run preview` | Serve the production build locally. |
+| `npm run test:auth` | Authentication and role-policy checks. |
+| `npm run test:speaking` | Speaking API, socket protocol and UI checks. |
+| `npm run test:topic` | Topic API, catalog, lesson and audio checks. |
+| `npm run test:topic-api` | Topic API contract and generated-type checks. |
+| `npm run topic:types` | Regenerate Topic API types. |
+| `npm run topic:types:check` | Detect generated-type drift. |
+| `npm run test:learning-path-passages` | Learning Path passage management checks. |
+| `npm run test:topic-management-read` | Topic management read checks. |
+| `npm run test:management-dashboard` | Management dashboard service checks. |
+| `npm run test:home-live` | Live learner home verification with a running backend. |
 
-Run build and lint before submitting code changes, along with relevant feature tests. Verify real backend integration against the running application and authenticated backend; unit or contract tests alone do not establish end-to-end behavior. See the [testing guide](docs/engineering/guides/testing.md) and [AGENTS.md](AGENTS.md).
+Run build, lint and relevant feature checks before submitting application changes. Verify integrated flows with the actual backend and an authenticated session; isolated checks do not replace end-to-end verification.
 
-## Production deployment
+See [testing guidance](docs/engineering/guides/testing.md) and [contributor instructions](AGENTS.md).
+
+## Deployment
+
+The frontend is hosted on Vercel as a single-page application. Build production assets with:
 
 ```bash
 npm run build
 ```
 
-Serve `dist/` using a production host with SPA route fallback. The Vite development proxy is not part of the built application; `VITE_API_PROXY_TARGET` does not configure production hosting.
+The output directory is `dist/`. Production hosting must provide SPA route fallback and backend routing; the Vite development proxy is not included in the production bundle.
 
-For a single-origin deployment, configure the hosting or reverse-proxy layer to forward `/api/*` and WebSocket upgrades on `/ws/*` to the backend while preserving authentication behavior. Use HTTPS and WSS in production.
+| Transport | Local development | Production |
+| --- | --- | --- |
+| REST API | Vite proxy: `/api/*` | Hosting routes `/api/*` to the backend. |
+| Companion SSE | Vite proxy: `/api/*` | Same-origin API routing must support streamed responses. |
+| Speaking WebSocket | Vite proxy: `/ws/*` | Configure `VITE_WS_BASE_URL` with the public backend WebSocket origin, or provide a compatible same-origin WebSocket proxy. |
 
-The current [Vercel configuration](vercel.json) defines API routing and SPA fallback but does not define a WebSocket proxy. A deployment that relies on same-origin Speaking WebSockets must provide this capability separately in its hosting infrastructure; the local setup above does not by itself configure production connectivity.
+For the direct Speaking connection, set the public origin at build time, for example `VITE_WS_BASE_URL=wss://api.example.com`, replacing the example with the actual backend origin. Speaking obtains its connection ticket through the authenticated API and uses the backend-provided socket path. This setting does not change REST or SSE routing.
+
+The checked-in [Vercel configuration](vercel.json) contains API routing and SPA fallback, but does not define a WebSocket proxy. Ensure the deployed route targets, allowed origins and HTTPS/WSS settings match the intended environment. Local `VITE_API_PROXY_TARGET` does not configure Vercel production routing.
+
+References: [API integration](docs/engineering/guides/api-integration.md) · [HTTP service](docs/engineering/guides/http-service.md) · [Speaking with AI](docs/features/speaking-with-ai/README.md)
 
 ## Documentation
 
 | Area | Reference |
 | --- | --- |
-| Architecture | [Project structure](docs/architecture/project-structure.md) |
-| Security | [Authorization and RBAC](docs/architecture/security-authorization.md) |
-| Engineering | [API integration](docs/engineering/guides/api-integration.md) · [HTTP service](docs/engineering/guides/http-service.md) · [Testing](docs/engineering/guides/testing.md) |
+| Architecture | [Project structure](docs/architecture/project-structure.md) · [Authorization and RBAC](docs/architecture/security-authorization.md) |
 | Design system | [Principles](docs/design-system/principles.md) · [Tokens](docs/design-system/tokens.yaml) · [Components](docs/design-system/components.md) · [Patterns](docs/design-system/patterns.md) |
-| Features | [Feature documentation](docs/features/) · [Speaking with AI](docs/features/speaking-with-ai/README.md) · [Periodic assessment (F01/F02)](docs/features/assessment/README.md) |
-| Contributor and agent workflow | [AGENTS.md](AGENTS.md) |
+| Engineering | [Engineering index](docs/engineering/README.md) · [API integration](docs/engineering/guides/api-integration.md) · [Testing](docs/engineering/guides/testing.md) |
+| Learning & assessment | [Topic learning](docs/features/topic/learner/README.md) · [Grammar](docs/features/grammar/README.md) · [Assessment](docs/features/assessment/README.md) |
+| AI experiences | [AI Companion](docs/features/companion/README.md) · [Speaking with AI](docs/features/speaking-with-ai/README.md) |
+| Working conventions | [AGENTS.md](AGENTS.md) |
 
-Keep documentation and implementation aligned in the same change. When working on a feature, read its applicable documentation and agent instructions before making changes.
+Feature documentation and architecture policies remain the source of truth for implementation details.
