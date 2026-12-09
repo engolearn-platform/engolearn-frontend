@@ -170,6 +170,8 @@ Open [http://localhost:3000](http://localhost:3000). The dev server uses a stric
 | `npm run test:management-dashboard` | Management dashboard service checks. |
 | `npm run test:home-live` | Live learner home verification with a running backend. |
 
+The full Speaking test suite requires shared workspace fixtures not bundled in a standalone clone; see [Speaking setup](docs/features/speaking-with-ai/README.md).
+
 Run build, lint and relevant feature checks before submitting application changes. Verify integrated flows with the actual backend and an authenticated session; isolated checks do not replace end-to-end verification.
 
 See [testing guidance](docs/engineering/guides/testing.md) and [contributor instructions](AGENTS.md).

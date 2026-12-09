@@ -1,6 +1,6 @@
 # Guide — Testing & validation strategy
 
-Updated 2026-10-27 for topic API stage 1.
+Originally recorded 2026-10-27 for Topic API stage 1. The available-checks table reflects the current checkout; later historical evidence is retained below.
 Related: [code validation](../code-validation.md), [decision register](../decisions/README.md), [topic evidence](../../handout/topic-learning/verification.md).
 
 ## Available checks
@@ -12,13 +12,15 @@ Related: [code validation](../code-validation.md), [decision register](../decisi
 | Contract refs, metadata and generated DTO drift | npm run topic:types:check |
 | Topic API transport/contract-boundary tests | npm run test:topic-api |
 | Dev server for browser checks | npm run dev |
-| React component/hook/browser test suite | NOT IMPLEMENTED |
+| Feature checks | `npm run test:auth`, `npm run test:speaking`, `npm run test:topic` and other scripts in [package.json](../../../package.json); Node test runner and jsdom where needed. No dedicated browser E2E runner is configured. |
 | CI, pre-commit, coverage | NOT IMPLEMENTED |
-| Real multi-user auth/ownership tests | NOT IMPLEMENTED; BE topic provider is fixed |
+| Live integration | `npm run test:home-live` requires a running backend; other live checks depend on their feature prerequisites. Isolated tests do not establish server ownership enforcement. |
 
 Build+lint remain mandatory. Native API tests are additional when editing the topic contract/client/generator.
 The native runner requires Node22.18+ and strips erasable TypeScript in tests; npm dependencies were not added.
 Production code still compiles through the existing TypeScript/Vite build.
+
+The Speaking fixture-dependent tests require shared workspace JSON files that are not bundled with this repository; see [Speaking setup](../../features/speaking-with-ai/README.md).
 
 ## D13 — narrow tooling choice
 
@@ -29,7 +31,7 @@ Alternative: add a general test framework now, or keep build/lint only. A framew
 Scope: API boundary only. This does not settle auth guards, React testing tooling, CI or a whole-project testing standard.
 The source OpenAPI is written in JSON syntax (valid YAML1.2) so Node can parse it without a YAML library.
 
-## What the tests prove
+## Historical Topic API stage 1 evidence
 
 - Stable code/status survive ProblemDetail; malformed success/HTML failures do not become mocks, guest or empty state.
 - AbortSignal propagation, encoded search/cursors/IDs, same-origin credentials.
@@ -46,7 +48,7 @@ Record actual command outcomes, existing/new warnings, UI scenarios run/skipped 
 Only call a screen integrated when its hook/view calls the real endpoint and that has been exercised.
 The historical Playwright wording in learner docs remains unverified: this task has not added or run Playwright.
 
-## Chặng2: state và browser fixture
+## Historical stage 2: state and browser fixtures
 
 npm run test:topic chạy cả33 API checks và12 catalog/state/mutation checks (45 tests). Native Node alias hook chỉ dùng trong test để đọc module TypeScript; không thêm dependency hoặc store.
 Browser QA dùng CUA với npm run dev:topic-fixtures (API4317, UI4318), tách khỏi npm run dev mặc định. Fixture không phải BE implementation và không chứng minh auth/transactions. Bằng chứng cụ thể và các phần chưa chạy ghi ở verification.md. Chưa có React/browser test suite được cấu hình trong repo.
